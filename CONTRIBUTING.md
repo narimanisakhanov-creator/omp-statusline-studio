@@ -1,0 +1,46 @@
+# Как помочь Statusline Studio
+
+Для исправления опечатки можно сразу открыть pull request. Новый сегмент или изменение горячих клавиш лучше сначала обсудить в [Issues](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues). Опиши, что должно появиться в строке и как это будет выглядеть в узком терминале.
+
+## Сообщить об ошибке
+
+[Открой форму ошибки](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml). Укажи версии OMP и Studio, ОС, терминал, размер окна и нажатые клавиши. Напиши, чего ожидал и что увидел. Если дело в пресете, уточни, где заметил расхождение: в предпросмотре, после `Enter` или при следующем запуске.
+
+Не прикладывай рабочий профиль и переписку. Для записи экрана используй отдельный профиль и демоданные (`V`). Об уязвимостях сообщай по [отдельной инструкции](SECURITY.md).
+
+## Проверить правку
+
+Создай ветку от `main` в своём форке. Для разработки нужны Git, Bun 1.4.4 и OMP 19.6.0. Из корня проекта выполни:
+
+```sh
+bun install --ignore-scripts --frozen-lockfile
+bun run typecheck
+bun test
+```
+
+Для проверки в терминале запусти локальную копию в отдельном профиле:
+
+```sh
+omp --profile studio-dev --no-extensions -e ./index.ts
+```
+
+1. Открой `/statusline ru`, выбери другой пресет и выйди через `Esc`. Исходная строка должна остаться на месте.
+2. Открой редактор снова. Выбери пресет, нажми `Пробел`, затем `Enter`. При повторном открытии проверь отметку **Активен**.
+3. Если менял интерфейс, повтори проверку с `/statusline en` и в узком окне.
+
+## Открыть pull request
+
+Один PR решает одну задачу. Опиши, что изменилось для пользователя и как ты это проверил. Для исправления ошибки добавь тест, который воспроизводит её. Если изменились команды или клавиши, обнови обе инструкции: [RU](README.md) и [EN](README.en.md).
+
+[Нормы поведения](CODE_OF_CONDUCT.md) · [Лицензия MIT](LICENSE)
+
+<details>
+<summary>English · Contributing</summary>
+
+[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) with the OMP and Studio versions, OS, terminal size, keystrokes and expected versus actual results. Leave out profiles and conversations. For vulnerabilities, use the [security policy](SECURITY.md).
+
+Branch from `main` in your fork. Use Bun 1.4.4 and OMP 19.6.0 with the commands above. Check that `Esc` discards a preview and that `Space` then `Enter` applies the selected preset. Reopen Studio to verify **Active**. Test UI changes in both languages and a narrow window.
+
+Keep the PR focused, explain how you verified it and add a regression test for a bug fix. Update both guides when commands or keys change. Follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+</details>
