@@ -87,4 +87,4 @@ omp --profile studio-dev --no-extensions -e ./index.ts
 
 For bug reports, include `omp --version`, OS, terminal dimensions and the key sequence. Do not post your configuration, credentials or conversations.
 
-[MIT](LICENSE) · Independent community extension. Also by this author: [omp-settings-ru](https://github.com/narimanisakhanov-creator/omp-settings-ru).
+[MIT](LICENSE) · Independent community extension. Native preset definitions adapted from [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT). Also by this author: [omp-settings-ru](https://github.com/narimanisakhanov-creator/omp-settings-ru).

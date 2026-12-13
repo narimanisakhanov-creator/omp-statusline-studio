@@ -74,4 +74,6 @@ omp plugin uninstall omp-statusline-studio@omp-statusline-studio --scope user
 omp plugin marketplace remove omp-statusline-studio
 ```
 
+Описания штатных раскладок адаптированы из [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT).
+
 [Разработка и тесты](README.md#development) · [Лицензия MIT](LICENSE) · [Русская панель настроек omp-settings-ru](https://github.com/narimanisakhanov-creator/omp-settings-ru)
