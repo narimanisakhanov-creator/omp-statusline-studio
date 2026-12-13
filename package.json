@@ -12,7 +12,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/narimanisakhanov-creator/omp-statusline-studio.git" },
   "homepage": "https://github.com/narimanisakhanov-creator/omp-statusline-studio#readme",
   "keywords": ["oh-my-pi", "omp", "omp-extension", "statusline", "terminal", "tui"],
-  "files": ["index.ts", "src", "README.ru.md", "assets"],
+  "files": ["index.ts", "src", "README.en.md", "assets"],
   "scripts": { "test": "bun test", "typecheck": "bun check --no-script" },
   "devDependencies": {
     "@oh-my-pi/pi-coding-agent": "19.6.0",

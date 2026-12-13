@@ -1,93 +1,130 @@
-# Statusline Studio for Oh My Pi
+# Statusline Studio для Oh My Pi
 
-[Русский](README.ru.md) · [Install](#install) · [Keyboard](#keyboard) · [Releases](https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases) · [Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new)
+[English](README.en.md) · [Установка](#установка) · [Свой пресет](#свой-пресет)
 
-Arrange the bottom line of [Oh My Pi](https://github.com/can1357/oh-my-pi) without editing YAML. Compare two layouts, move a counter to the other side and keep the result as a named preset. OMP still draws the actual status line.
+Собери нижнюю строку OMP прямо в терминале. Оставь только модель и процент контекста или добавь ветку Git, скорость ответа и стоимость. Сравни варианты до того, как менять настройки профиля.
 
-[![Release](https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?color=59dfbc)](https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest) [![OMP 19.6.0](https://img.shields.io/badge/OMP-19.6.0-b6a1ff)](https://github.com/can1357/oh-my-pi/releases/tag/v19.6.0) [![MIT](https://img.shields.io/badge/license-MIT-ffbd74)](LICENSE)
+![В редакторе OMP черновик Orbit остаётся на месте, пока в просмотре сменяются Forge и Flow. Пробел загружает Flow, после Enter рядом с ним появляется «Активен».](assets/presets-ru.gif)
 
-![Statusline Studio comparing a draft with a preset in the English editor](assets/studio-en.png)
+## Установка
 
-## Install
-
-Use the OMP Marketplace from a terminal with Git. These commands add a separate catalog and install the plugin in the current user profile:
+Нужны [Oh My Pi](https://github.com/can1357/oh-my-pi) и Git. Проверено на OMP 19.6.0. Выполни в терминале:
 
 ```sh
 omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json
 omp plugin install omp-statusline-studio@omp-statusline-studio
 ```
 
-Start a new interactive `omp` session and type **`/statusline`**. Use `/statusline en` or `/statusline ru` to open a specific language. No separate Node, Bun, API key or font installation is required for the editor. Target: OMP 19.6.0. Other versions may differ in their settings API and native presets.
+Запусти новую интерактивную сессию `omp`. В поле ввода набери **`/statusline ru`** и нажми `Enter`.
 
-**Try it:** highlight **Focus** with the arrows. Press **Space** to load it into the draft. Press **Tab** to edit the segments, or **Enter** to apply the draft across the active profile. **Esc** exits without writing. Highlighting a row alone never loads it.
+![Ввод /statusline ru в OMP, подсказка команды и открытие редактора на вкладке «Пресеты».](assets/open-ru.gif)
 
-## Which preset is in use?
+Команда `/statusline` без аргумента использует сохранённый язык или язык системы. Для английского введи `/statusline en`.
 
-**Active** marks the applied layout. `›` highlights a candidate. **Space** loads it, **Enter** applies the draft. The confirmation names the applied preset or says “custom layout” for an unsaved variation.
+Стрелками выбери пресет. **Пробел** загружает его в черновик. **Enter** применяет черновик ко всему текущему профилю. **Esc** закрывает редактор без записи.
 
-Studio opens on the active preset. It recognizes existing 1.0 layouts by comparing them with OMP’s settings. If multiple personal presets match, choose one and press **Space → Enter** once. OMP still calls the result `custom`. Studio never reapplies a remembered name over changed settings.
+## Какую строку выбрать
 
-**Session** uses the model, context, token counts, cache and background tasks at the time you open Studio. `~` marks sample values for other segments. Press **V** to switch to demo data. For truncated names try **Style → Model width** or **Model display → ID**. The provider toggle controls a `provider/` prefix, not words in the display name. Compact thinking puts a glyph before the model name.
-
-**Style → End → Zero counters**: press **Space → Enter** to show zeros below the composer. This profile preference is off by default. It covers enabled input, output, total tokens, cache reads and writes, idle throughput and background agent tasks. Nonzero values stay on the native bar. Missing throughput during streaming is not reported as zero. Restoring the original layout with **R** also turns off the extra row.
-
-## Six starting points
-
-![Examples of the six presets rendered with the same sample data](assets/presets.png)
-
-| Preset | When to use it |
+| Пресет | Что видно в строке |
 | --- | --- |
-| **Orbit** | Model, directory, context occupancy, window size and cost in one line. |
-| **Focus** | A split terminal: a short model label and context percentage. |
-| **Forge** | Code review: branch, changes, pull request and model. |
-| **Flow** | Generating a long answer: throughput, totals, elapsed time and clock. |
-| **Ledger** | Checking spend, account limits and cache activity. |
-| **Relay** | Following subagents, extension status, collaboration and streams. |
+| **Orbit** | Модель, папка, заполнение и размер окна контекста, стоимость |
+| **Focus** | Короткое имя модели и процент контекста для узкого окна |
+| **Forge** | Ветка Git, изменения, пул-реквест и модель |
+| **Flow** | Скорость ответа, число токенов, время работы и часы |
+| **Ledger** | Расходы, лимиты провайдера и статистика кеша |
+| **Relay** | Субагенты, статусы расширений, участники и трансляция |
 
-The illustrations use demo data. Previews update on each edit. In `band` and `box`, the embedded gauge places the percentage at the fill boundary and the window size near its right edge. OMP may hide fields or add markers depending on the theme, font and available space.
+## Свой пресет
 
-## Keyboard
+Сделаем **Dev** на основе **Flow**: оставим скорость рядом с моделью, а общее число токенов перенесём вправо.
 
-| Key | Action |
+1. Выбери **Flow** и нажми `Пробел`. Перейди на вкладку **Состав** клавишей `Tab`.
+2. Выдели **Всего токенов** и нажми `→`. Счётчик появится справа в черновике.
+3. Нажми `S`, введи `Dev` и нажми `Enter`, чтобы подтвердить имя.
+4. **Нажми `Enter` ещё раз в редакторе.** Теперь пресет сохранён и применён. Открой `/statusline ru` снова: у **Dev** появится отметка **Активен**.
+
+![Запись редактора OMP: перенос счётчика вправо, ввод имени Dev, подтверждение имени и применение пресета.](assets/dev-ru.gif)
+
+При открытии Studio показывает снимок сессии. Значения с `~` приведены для примера. Нажми `V`, чтобы включить демоданные, как в записях с **Flow** и **Dev**.
+
+## Справка
+
+<details>
+<summary><strong>Клавиши и настройки</strong></summary>
+
+| Клавиши | Действие |
 | --- | --- |
-| `Tab` / `Shift+Tab` | Cycle between presets, segments and style. |
-| `↑` `↓` | Move the cursor. |
-| `Space` | Load a preset, toggle a segment or cycle an option. |
-| `←` `→` | Assign a segment to the left or right, or change a style value. |
-| `-` `+` | Move the selected segment earlier or later on its side. |
-| `S` | Name the current draft. Press `Enter` to finish the name. |
-| `D` / `Delete` | Remove a personal preset. Deletion and overwriting require `Space` to confirm. |
-| `L` | Switch English / Russian. |
-| `V` | Switch between the session snapshot and demo data. |
-| `Enter` | Apply the **draft**, personal library and language to this profile. |
-| `Esc` | Close a prompt or discard the draft and exit. |
-| `R` | Request the original layout back, then confirm in OMP. |
+| `Tab` / `Shift+Tab` | Перейти между вкладками «Пресеты», «Состав» и «Стиль» |
+| `↑` `↓` | Выделить пункт для просмотра, не меняя черновик |
+| `Пробел` | Загрузить пресет, включить или выключить сегмент, сменить значение |
+| `←` `→` | Выбрать сторону для сегмента или изменить настройку стиля |
+| `-` `+` | Переместить сегмент внутри своей группы |
+| `S` | Дать черновику имя |
+| `D` / `Delete` | Удалить личный пресет. Удаление и перезапись требуют подтверждения пробелом |
+| `L` | Сменить язык редактора |
+| `V` | Переключиться между снимком сессии и демоданными |
+| `Enter` | Подтвердить имя в поле ввода. В основном окне применить черновик и сохранить пресеты и язык |
+| `Esc` | Закрыть запрос или выйти из редактора без сохранения |
+| `R` | Запросить возврат к исходной строке и подтвердить его в OMP |
 
-Choose from 29 native segments, seven separators and four gauge styles. The editor supports up to 100 personal presets per profile. Names are case-insensitive, up to 32 characters. To keep a new preset, press `Enter` once more after finishing the name to apply the draft.
+Доступны 29 сегментов, семь разделителей и четыре режима шкалы контекста. В профиле помещается до 100 личных пресетов. Имя может содержать до 32 символов, регистр не учитывается.
 
-## What changes on disk?
+</details>
 
-- Opening Studio and browsing are read-only. Apply writes only `statusLine.*` through OMP’s settings registry and selects `custom`. It does not replace your composer, theme or model. If a project, overlay or runtime setting controls the status line, open Studio without that override.
-- `statusline-studio.json` in the directory printed by `omp config path` holds personal presets, language and the status line from **before the first Apply**. `R` restores that baseline, including which keys were unset. It keeps saved presets, not unsaved drafts. This is not a rolling undo history.
-- The applied name and zero-counter preference live in `statusline-studio.json`. Throughput uses the last assistant reply’s output count and duration, not message content. No telemetry or model calls. Each release includes a `marketplace.json` pinned to a Git tag and full commit SHA, a `.tgz` and `SHA256SUMS`.
+<details>
+<summary><strong>Почему в OMP стоит custom, а в Studio виден Dev?</strong></summary>
 
-## Update or remove
+OMP хранит собственную раскладку как `custom`. Studio сопоставляет её с библиотекой пресетов. **Активен** отмечает применённую раскладку, а `›` указывает на вариант для сравнения. Если изменишь состав или стиль без сохранения под именем, Studio назовёт результат «своя раскладка».
+
+Пресеты версии 1.0 распознаются по настройкам. Если у двух пресетов одинаковая раскладка, выдели нужное имя и нажми `Пробел`, затем `Enter`. Если настройки изменились вне редактора, Studio не применяет старый пресет поверх них. Проверь, не переопределяет ли строку конфигурация проекта или текущего запуска.
+
+</details>
+
+<details>
+<summary><strong>Почему в строке не видно части значений?</strong></summary>
+
+Строку рисует OMP. В узком окне он может скрывать поля или добавлять служебные метки. В режимах `band` и `box` встроенная шкала показывает процент на границе заполнения и размер окна справа.
+
+- **Имя модели обрезано.** Измени **Стиль → Ширина модели** или выбери **Имя модели → ID**. Настройка «Провайдер модели» управляет префиксом `provider/`, а не словами в названии. В кратком режиме значок перед именем показывает уровень мышления.
+- **Нужны нули вместо пустых полей.** На вкладке **Стиль** нажми `End`, выбери **Нулевые счётчики**, нажми `Пробел` и `Enter`. Под полем ввода появится дополнительный ряд для включённых счётчиков токенов, чтения и записи кеша, скорости в простое и фоновых задач. Ненулевые значения остаются в штатной строке. Неизвестная скорость во время ответа не считается нулевой. По умолчанию дополнительный ряд выключен.
+
+</details>
+
+<details>
+<summary><strong>Что сохраняется и как вернуть прежнюю строку?</strong></summary>
+
+Просмотр ничего не записывает. При применении Studio меняет только `statusLine.*` в настройках OMP. Модель, тема и форма поля ввода остаются прежними.
+
+В папке из `omp config path` лежит `statusline-studio.json`. В нём хранятся личные пресеты, активное имя, язык, настройка нулевых счётчиков и состояние строки **до первого применения**. Клавиша `R` возвращает это состояние, включая отсутствие ранее не заданных ключей, и выключает дополнительный ряд. Сохранённые пресеты остаются, несохранённый черновик теряется.
+
+Studio не отправляет телеметрию и не обращается к модели. Для расчёта скорости нужны только число выходных токенов и длительность последнего ответа, без текста сообщений. Отдельно устанавливать Bun, Node.js или шрифты для редактора не нужно.
+
+</details>
+
+<details>
+<summary><strong>Обновление и удаление</strong></summary>
+
+Обновить каталог и расширение:
 
 ```sh
 omp plugin marketplace update omp-statusline-studio
 omp plugin upgrade omp-statusline-studio@omp-statusline-studio --scope user
 ```
 
-To switch back to your original line, restore with `R` **before** uninstalling. Otherwise OMP keeps the last applied layout. Removing the plugin does not erase the personal library.
+Если хочешь вернуть прежнюю строку, нажми `R` и подтверди возврат **до удаления**. Иначе OMP продолжит использовать последнюю раскладку. Личная библиотека остаётся на диске.
 
 ```sh
 omp plugin uninstall omp-statusline-studio@omp-statusline-studio --scope user
 omp plugin marketplace remove omp-statusline-studio
 ```
 
-## Development
+В [релизах](https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases) есть `marketplace.json` с тегом и полным SHA коммита, архив `.tgz` и `SHA256SUMS`.
 
-Use Bun 1.4.4. The SDK and type declarations are development dependencies only. Do not load a second copy alongside an installed plugin.
+</details>
+
+## Разработка
+
+Для локального запуска нужен Bun 1.4.4. SDK и типы нужны только для разработки. Запускай отдельный профиль без второй копии расширения:
 
 ```sh
 bun install --ignore-scripts --frozen-lockfile
@@ -96,6 +133,6 @@ bun test
 omp --profile studio-dev --no-extensions -e ./index.ts
 ```
 
-For bug reports, include `omp --version`, OS, terminal dimensions and the key sequence. Do not post your configuration, credentials or conversations.
+[Сообщить об ошибке](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml). Укажи версии OMP и Studio, ОС, размер терминала и последовательность клавиш. Не прикладывай конфиг, ключи или переписку.
 
-[MIT](LICENSE) · Independent community extension. Native preset definitions adapted from [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT). Also by this author: [omp-settings-ru](https://github.com/narimanisakhanov-creator/omp-settings-ru).
+[Лицензия MIT](LICENSE). Описания штатных раскладок адаптированы из [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT). Русская панель настроек: [omp-settings-ru](https://github.com/narimanisakhanov-creator/omp-settings-ru).
