@@ -1,5 +1,8 @@
 <div align="center">
-  <h1><img src="assets/logo.png" alt="Statusline Studio" width="100%"></h1>
+  <h1><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/logo.png">
+    <img src="assets/logo.gif" alt="Statusline Studio" width="100%">
+  </picture></h1>
   <p>Edit your <a href="https://github.com/can1357/oh-my-pi">Oh My Pi</a> status line in the terminal. Choose from six presets or build your own.</p>
   <p>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Latest release"></a>
@@ -7,9 +10,9 @@
     <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.0"><img src="https://img.shields.io/badge/OMP-19.6.0-5162a5" alt="Tested with OMP 19.6.0"></a>
   </p>
   <p>
-    <a href="#install">Install</a> ·
-    <a href="#create-a-preset">Create a preset</a> ·
-    <a href="#reference">Reference</a> ·
+    <a href="#install">Install</a> &ensp;
+    <a href="#create-a-preset">Create a preset</a> &ensp;
+    <a href="#reference">Reference</a> &ensp;
     <a href="README.md">Русский</a>
   </p>
   <img src="assets/presets-en.gif" alt="Comparing Forge and Flow against Orbit, then applying Flow">
@@ -24,9 +27,7 @@ omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statu
 omp plugin install omp-statusline-studio@omp-statusline-studio
 ```
 
-For automatic updates at startup, we recommend **`/settings` → Marketplace Auto-Update → Auto** (`auto`). This affects **all Marketplace plugins** in your profile and the current project.
-
-Start a new OMP session, type **`/statusline en`** and press `Enter`.
+In a new OMP session, type **`/statusline en`** and press `Enter`.
 
 ![Typing /statusline en and opening the Presets tab](assets/open-en.gif)
 
@@ -57,85 +58,110 @@ Use `↑` `↓` to preview a preset and `Space` to load it into the draft. `Ente
 
 ## Compare with your current line
 
-Press `B` for **Before / After**. The first line is your profile when you opened Studio; the second is your draft. Both use the same snapshot. To compare a preset from the list, load it with `Space` first. Use `←` `→` to cycle through the actual width and narrower sizes (50, 80, 120 columns when available). Scroll changes with `↑` `↓`. `V` and `F5` work as in the editor. `Esc` or `B` returns to your edit. `Enter` never applies the draft from this screen.
+Press `B`. The top line shows your profile when Studio opened. The bottom line shows your draft. Both use the same snapshot. To compare a preset, load it with `Space` first.
+
+- `←` `→` switch between the current width and narrower previews (50, 80 or 120 columns).
+- `↑` `↓` scroll changes. `V` switches modes. `F5` refreshes the snapshot.
+- `Esc` or `B` returns to the editor. `Enter` never applies changes here.
 
 ## Edit a segment
 
-In **Segments**, select a field with `↑` `↓`. The map under the preview shows the left and right groups in order. Brackets mark the selection on the map without changing the actual preview. The list includes fields even when OMP hides them.
+**Segments** lists even hidden segments. Brackets mark your selection on the map below the preview.
 
-1. Select **Model** and press `E`. Settings appear on the right in wide terminals and replace the list in narrow ones.
-2. Use `↑` `↓` to select **Model width**, for example. Press `←` `→` or `Space` to change it. The sample shows the field in isolation; the full preview shows how it fits with the other fields.
-3. `Enter` keeps the edits in your draft. `Esc` discards just this edit. Back in the list, press `Enter` to apply the draft to your profile or `Esc` to exit without saving.
+1. Use `↑` `↓` to select **Model** and press `E`. Settings open on the right or replace the list in narrow terminals.
+2. Adjust **Model width** with `←` `→` or `Space`. Compare the sample with the model in the full line.
+3. `Enter` keeps the edits in your draft. `Esc` discards only this panel's edits.
 
-Model, directory, Git, clock, logo and account limits have their own settings. Editing a disabled field does not enable it. If a field appears more than once, moving it affects only the selected copy, but all copies share the same format. **Style** controls the separator, gauge, background and session accent.
+You can also configure the folder, Git, clock, logo and account limits. Disabled segments stay disabled. Copies share a format but move independently.
+
+Choose the separator, gauge, background and session accent in **Style**.
 
 ## Manage presets
 
-Select a row in **Presets** and press `M` for **Actions**. The shortcuts also work directly in the list.
+Press `M` in **Presets** to open **Actions**. These shortcuts also work in the list:
 
 | Key | Action |
 | --- | --- |
-| `C` | Copy the **selected** preset under a new name without changing the draft. Built-ins can be copied too. |
-| `N` | Rename a personal preset. Type a new name and press `Enter`. |
-| `D` | Delete a personal preset after confirming with `Space`. |
-| `X` | Export the selected preset. Confirm with `Space` to write the file immediately. |
-| `I` | Choose a file to import. Press `Enter`, then press `Enter` again to keep its name or type a new one. |
+| `C` | Copy any preset, including built-ins, without changing your draft. |
+| `N` | Rename a personal preset. Press `Enter` to confirm. |
+| `D` or `Delete` | Delete a personal preset. Confirm with `Space`. |
+| `X` | Export the selected preset. `Space` writes the file immediately. |
+| `I` | Import a file. Press `Enter` to select it, then confirm its name or type a new one. |
 
-`S` saves the **draft**, not the selected row. Only `S` can overwrite an existing name, and it requires separate confirmation. Press `Z` to undo or `Y` to redo. The last 64 changes are available until you exit. Edits accepted together in one field panel count as one change.
+`S` creates a preset from your **draft**, not the selected row. To replace a personal preset, enter its name and confirm with `Space`.
 
-Copies and imports are added to the list. Press `Space` to load one. `Enter` in the main editor saves the library and applies the current draft to the profile. `Esc` discards pending changes but does not remove exported files.
+Load a copied or imported preset with `Space`. In the main editor, `Enter` saves the library and applies the draft. `Esc` discards edits but keeps exported files.
+
+`Z` undoes a change. `Y` redoes it. Studio keeps the last 64 changes until you exit. Edits in one panel count as one change.
 
 ### Transfer to another profile
 
-Open `statusline-presets/` in the directory shown by `omp config path`. Copy the exported `.json` into the same subfolder of the target profile (create it if needed) and press `I` in **Presets**. Use regular files, not links. Letters, numbers, spaces, hyphens and underscores work in file names.
+Locate each profile with `omp config path`. Copy the `.json` from `statusline-presets/` to the same subfolder in the new profile. Create it if needed. Open **Presets** there and press `I`.
 
-Each file contains the format version, name and layout of one preset, with no session data, other presets or profile backup. Exchange limits: 16 KiB, up to 64 segments per side. Export creates a separate file on conflict; import asks for a different name. Existing 1.1 libraries need no conversion.
+- Use a regular file, not a link. File names allow letters, digits, spaces, hyphens and underscores.
+- If a name is taken, Studio exports a separate file or asks for a new name on import.
+- Files contain only the format version, preset name and layout. Limits: 16 KiB per file, 64 segments per side. Version 1.1 libraries need no conversion.
 
 ## Reference
 
 <details>
 <summary>Keys, language and demo data</summary>
 
-- `Tab` / `Shift+Tab` switch tabs. In **Segments**, `Space` toggles a field, `←` `→` change sides and `-` `+` change the order. Press `Space` again to restore the hidden field to its previous position in the draft.
-- `D` / `Delete` removes a personal preset. Confirm deletion or overwriting with `Space`. Save up to 100 presets with case-insensitive names of up to 32 characters.
-- `L` switches languages. `/statusline` uses your saved language or system locale. `/statusline ru` opens the Russian version.
-- `V` switches between **Snapshot** and **Demo**. `F5` refreshes the snapshot without resetting your draft. Snapshot never substitutes sample values. If a field has no data or does not fit, press `V` to try it with demo data.
-- Studio reads local Git or jj status when OMP has Git integration enabled. It makes no network requests for pull requests or account limits. Preview those fields, active time, extension statuses, collaborators and streams in Demo.
+- `Tab` and `Shift+Tab` switch tabs.
+- In **Segments**, `Space` hides a segment or restores it to its previous position. `←` `→` change sides. `-` `+` change the order.
+- `L` switches languages. `/statusline` uses your saved language or system language. `/statusline ru` opens Studio in Russian.
+- `V` switches between **Snapshot** and **Demo**. Snapshots use only session data. `F5` refreshes the snapshot without losing edits.
+
+With OMP's Git integration enabled, Studio reads local Git or jj status. It doesn't fetch pull requests or account limits.
+
+**Demo** shows sample pull requests, account limits, active time, extension statuses, collaborators and streams.
 
 </details>
 
 <details>
-<summary>Why does OMP say custom? Why are some fields missing?</summary>
+<summary>Why does OMP say custom? Why are segments missing?</summary>
 
-OMP calls a user-defined layout `custom`. Studio shows its name, such as **Dev**. **Active** marks the applied layout, while `›` marks the preview. Check for project settings that override your profile.
+OMP calls any user-defined layout `custom`. In Studio, **Active** marks the applied preset. `›` marks the one you're previewing. Project settings can override your profile.
 
-Select a hidden field in **Segments**. The hint distinguishes limited space from missing data, Git settings and values moved into the gauge. For longer names, open **Segments → Model → E** and check **Model width** and **Model display**.
+Select a hidden segment in **Segments** to see why: limited space, missing data, Git settings or a value already in the gauge.
 
-**Style → Zero counters** adds a separate row below the prompt. **Zero colour** selects a theme colour for this row. It is a profile preference, not part of exported presets. OMP 19.6.0 does not expose arbitrary colours for individual native fields. Resizing the terminal or changing directories never rewrites your profile.
+For truncated names, open **Segments → Model**, press `E` and check **Model width** and **Model display**.
+
+**Style → Zero counters** adds a row below the prompt. **Zero colour** sets its theme colour for the entire profile. Preset exports omit it.
+
+OMP 19.6.0 doesn't support custom colours per segment. Resizing the terminal or changing folders leaves your profile intact.
 
 </details>
 
 <details>
 <summary>What gets saved? How do I restore my line?</summary>
 
-Studio changes only `statusLine.*` in OMP. The directory shown by `omp config path` contains `statusline-studio.json` with your presets, active name, language, zero-counter preference and original line from before the first apply. No telemetry or model calls.
+Studio changes only `statusLine.*` in OMP. No telemetry or model calls.
 
-**Restore your line:** press `R`, then `Space` to restore the line from before your first Apply and turn off the extra row. Saved presets stay in your library. Unsaved drafts are discarded. `Esc` at the confirmation returns to your draft with undo history intact.
+`statusline-studio.json` stores presets, the active preset name, language, zero-counter settings and original line. Find it with `omp config path`. Limits: 100 presets, 32 characters per name. Names are case-insensitive.
 
-**Recover your library:** the first save creates `statusline-studio.json.bak`. Later saves retain one previous library version; applying without changes keeps that backup. Run `/statusline recover` and confirm. This recovers the library and extra row preferences, not OMP's `statusLine.*`. A valid current library becomes the new `.bak`. Damaged bytes are kept separately in `.corrupt-…`. You can also recover a missing file. Studio will not overwrite a newer library format.
+**Restore your line.** Press `R` to restore the line you had before you first applied a draft.
+
+- `Space` confirms, hides the extra row and discards unsaved edits. Saved presets stay.
+- `Esc` cancels and keeps your draft and undo history.
+
+**Recover your library.** Run `/statusline recover` and confirm. Studio restores the library and zero-counter settings without changing `statusLine.*`, even if the main file is missing.
+
+- The first save creates `statusline-studio.json.bak`. Later saves keep the previous version. Applying without changes leaves the backup intact.
+- On recovery, a valid library becomes the new `.bak`. Studio keeps damaged files in `.corrupt-…` and won't overwrite a newer format.
 
 </details>
 
 <details>
-<summary>Automatic updates, manual updates and removal</summary>
+<summary>Updates and removal</summary>
 
-Enable `auto` for all Marketplace plugins from the terminal:
+For automatic updates at startup, choose **`/settings` → Marketplace Auto-Update → Auto** (`auto`) or run the command below. This affects **all Marketplace plugins** in your profile and current project.
 
 ```sh
 omp config set marketplace.autoUpdate auto
 ```
 
-OMP tries to refresh catalogs older than 24 hours. To update just Studio now, run these commands and start a new session:
+OMP checks catalogs older than 24 hours. To update only Studio, run these commands and start a new session:
 
 ```sh
 omp plugin marketplace update omp-statusline-studio
@@ -165,6 +191,6 @@ When reporting a bug, include OMP and Studio versions, OS, terminal dimensions a
 
 </details>
 
-[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) · [Russian settings for OMP](https://github.com/narimanisakhanov-creator/omp-settings-ru) · [MIT](LICENSE)
+[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) &ensp; [Russian settings for OMP](https://github.com/narimanisakhanov-creator/omp-settings-ru) &ensp; [MIT](LICENSE)
 
 Built-in presets are adapted from [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT).
