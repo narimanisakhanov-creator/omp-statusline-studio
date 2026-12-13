@@ -3,9 +3,11 @@ import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
 import { join } from "node:path";
 import { isDeepStrictEqual as equal } from "node:util";
 import { Editor, type Action } from "./src/editor.ts";
+import { presetExchange } from "./src/exchange.ts";
 import { applyDraft, fields, initialDraft, readLibrary, saveLibrary, validate, type Library, type Snapshot } from "./src/storage.ts";
 import type { Lang } from "./src/model.ts";
-import { sessionView } from "./src/session.ts";
+import { sessionView, type SessionView } from "./src/session.ts";
+import { checkout } from "./src/checkout.ts";
 import { createZeroWidget } from "./src/zeros.ts";
 
 function settingsAdapter(api: ExtensionAPI, lang: Lang) {
@@ -59,7 +61,8 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang) {
 }
 
 export default function statuslineStudio(api: ExtensionAPI) {
-	const file = join(api.pi.settings.getAgentDir(), "statusline-studio.json");
+	const agentDir = api.pi.settings.getAgentDir();
+	const file = join(agentDir, "statusline-studio.json");
 	const updateZeros = createZeroWidget(api, () => {
 		try {
 			const library = readLibrary(file);
@@ -85,18 +88,35 @@ export default function statuslineStudio(api: ExtensionAPI) {
 				const lang = requested || library?.lang || (Intl.DateTimeFormat().resolvedOptions().locale.startsWith("ru") ? "ru" : "en");
 				const host = settingsAdapter(api, lang);
 				const before = host.snapshot();
-				const editor = new Editor(initialDraft(before), library?.presets ?? [], lang, !!library, {
-					activePreset: library?.activePreset, showZeros: library?.showZeros,
-					session: sessionView(api, ctx),
-				});
-				const action = await ctx.ui.custom<Action>((ui, _theme, _keys, done) => ({
-					render: (columns: number) => editor.render(columns, ui.size().rows),
-					handleInput(data: string) {
-						const result = editor.input(data);
-						if (result) done(result);
-						else ui.requestRender();
-					},
-				}), { overlay: true, fullscreen: true });
+				const action = await ctx.ui.custom<Action>((ui, _theme, _keys, done) => {
+					let closed = false;
+					let current: SessionView;
+					const refresh = () => {
+						const snapshot = current = sessionView(api, ctx);
+						const settings = api.pi.settings;
+						if (lookup("git.enabled")?.get(settings)) {
+							void checkout(snapshot.facts.cwd, !!lookup("git.childRepoDiscovery")?.get(settings)).then(repo => {
+								if (closed || current !== snapshot) return;
+								snapshot.facts = { ...snapshot.facts, ...repo };
+								ui.requestRender();
+							}, error => api.logger.warn("Statusline Studio: checkout unavailable", { error: String(error) }));
+						}
+						return snapshot;
+					};
+					const editor = new Editor(initialDraft(before), library?.presets ?? [], lang, !!library, {
+						activePreset: library?.activePreset, showZeros: library?.showZeros, session: refresh(), refresh,
+						exchange: presetExchange(agentDir),
+					});
+					return {
+						render: (columns: number) => editor.render(columns, ui.size().rows),
+						handleInput(data: string) {
+							const result = editor.input(data);
+							if (result) done(result);
+							else ui.requestRender();
+						},
+						dispose() { closed = true; },
+					};
+				}, { overlay: true, fullscreen: true });
 				if (!action || action.type === "cancel") return;
 				const ru = (action.type === "apply" ? action.lang : lang) === "ru";
 				if (action.type === "restore" && (!library || !await ctx.ui.confirm("Statusline Studio", ru

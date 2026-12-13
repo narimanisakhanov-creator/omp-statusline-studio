@@ -1,17 +1,21 @@
-import {
-	clip, gauges, segments, separators, validName, width,
-	type Lang, type Layout, type Preset, type Segment, type Side,
-} from "./model.ts";
+import { clip, segments, width, type Lang, type Layout, type Preset, type Segment, type Side } from "./model.ts";
+import { LibraryDialogs, type Exchange, type LibraryEdit } from "./library.ts";
+import { hint, lavender, mint, muted, pad, warm, white } from "./chrome.ts";
+import { segmentFields, styleFields, type Words, type Setting } from "./fields.ts";
+import { inspectorWidth, segmentPanel, type SegmentSlot } from "./segment-panel.ts";
+import { segmentMap } from "./segment-map.ts";
 import { isDeepStrictEqual as equal } from "node:util";
 import { builtins } from "./presets.ts";
-import { preview } from "./preview.ts";
+import { demo, preview, previewSegment } from "./preview.ts";
 import type { SessionView } from "./session.ts";
 import { zeroLine } from "./zeros.ts";
 
 interface Preferences {
+	exchange?: Exchange;
 	activePreset?: string;
 	showZeros?: boolean;
 	session?: SessionView;
+	refresh?: () => SessionView;
 }
 
 // v1.0 stored only layouts. Never trust a stale name or guess between identical aliases.
@@ -34,28 +38,34 @@ export type Action =
 	| { type: "apply"; layout: Layout; presets: Preset[]; lang: Lang; activePreset?: string; showZeros: boolean }
 	| { type: "restore" };
 
-type Words = readonly [ru: string, en: string];
-type Dialog = { kind: "name"; text: string; error?: Words } | { kind: "replace" | "delete"; index: number };
+type Inspector = { index: number; before: Layout; fields: readonly Setting[] };
 const tabs = ["presets", "segments", "style"] as const;
 const ids = Object.keys(segments) as Segment[];
-const maxPresets = 100;
+const historyLimit = 64;
 
-const color = (rgb: string) => (text: string) => `\x1b[38;2;${rgb}m${text}\x1b[0m`;
-const mint = color("89;223;188");
-const lavender = color("182;161;255");
-const warm = color("255;189;116");
-const muted = color("134;149;173");
-const white = color("224;232;244");
+interface Revision {
+	draft: Layout;
+	source: Layout;
+	saved: Preset[];
+	order: SegmentSlot[];
+	cursor: Record<typeof tabs[number], number>;
+	active?: Preset;
+	preferred?: string;
+	showZeros: boolean;
+}
 
 const ansi: Record<string, string> = {
 	A: "up", B: "down", C: "right", D: "left", H: "home", F: "end", Z: "backTab",
 	"1~": "home", "3~": "delete", "4~": "end", "5~": "pageUp", "6~": "pageDown", "7~": "home", "8~": "end",
+	"15~": "refresh",
 };
 const controls: Record<string, string> = {
 	"\x1b": "escape", "\r": "enter", "\n": "enter", "\t": "tab", "\b": "backspace", "\x7f": "backspace",
 };
 const kittyKeys = ["escape", "enter", "tab", "backspace", "insert", "delete", "left", "right", "up", "down", "pageUp", "pageDown", "home", "end"];
-const shortcuts: Record<string, string> = { д: "l", ы: "s", в: "d", к: "r", м: "v", "=": "+" };
+const shortcuts: Record<string, string> = {
+	д: "l", ы: "s", в: "d", к: "r", м: "v", у: "e", "=": "+", ь: "m", с: "c", т: "n", ч: "x", ш: "i", я: "z", н: "y",
+};
 
 // Keep text separate from shortcuts: a Cyrillic name must survive the keyboard mapping.
 function decode(raw: string): { key: string; text?: string } | undefined {
@@ -72,7 +82,7 @@ function decode(raw: string): { key: string; text?: string } | undefined {
 		shifted = flags === 1;
 		repeat = event === "2";
 		if (suffix === "u") {
-			key = kittyKeys[Number(code) - 57344];
+			key = code === "57368" ? "refresh" : kittyKeys[Number(code) - 57344];
 			if (!key) {
 				const point = Number(text || (shifted && shiftCode) || code);
 				if (!point || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return;
@@ -87,111 +97,57 @@ function decode(raw: string): { key: string; text?: string } | undefined {
 	key ??= raw.length === 1 ? controls[raw] : undefined;
 	if (key) {
 		// Holding Enter after naming a preset must never apply the entire draft.
-		if (repeat && (key === "enter" || key === "escape" || key === "tab")) return;
+		if (repeat && (key === "enter" || key === "escape" || key === "tab" || key === "refresh")) return;
 		if (shifted && key === "tab") key = "backTab";
 		if (shifted && key === "up") key = "-";
 		if (shifted && key === "down") key = "+";
 		return { key };
 	}
 	const letter = raw.length === 1 ? raw.toLowerCase() : "";
-	return { key: shortcuts[letter] ?? letter, text: raw };
+	const shortcut = shortcuts[letter] ?? letter;
+	if (repeat && (shortcut === "e" || shortcut === " " || shortcut === "s" || shortcut === "d" || shortcut === "x")) return { key: "", text: raw };
+	return { key: shortcut, text: raw };
 }
 
-interface Setting {
-	label: Words;
-	value: (draft: Layout, language: 0 | 1) => string;
-	change: (draft: Layout, delta: number) => void;
+interface Painted {
+	view: SessionView;
+	facts: SessionView["facts"];
+	columns: number;
+	rows: string[];
+	selected?: { id: Segment; sample?: string };
 }
-
-function flag(label: Words, read: (l: Layout) => boolean, write: (l: Layout, v: boolean) => void): Setting {
-	return {
-		label,
-		value: (l, i) => read(l) ? (i ? "On" : "Вкл") : (i ? "Off" : "Выкл"),
-		change: l => write(l, !read(l)),
-	};
-}
-
-function choice<T extends string>(label: Words, values: readonly T[], names: Record<T, Words>,
-	read: (l: Layout) => T, write: (l: Layout, v: T) => void): Setting {
-	return {
-		label,
-		value: (l, i) => names[read(l)][i],
-		change: (l, d) => write(l, values[(values.indexOf(read(l)) + d + values.length) % values.length]!),
-	};
-}
-
-function limit(label: Words, id: "model" | "path"): Setting {
-	const read = (l: Layout) => l.segmentOptions[id]?.maxLength ?? (id === "path" ? 40 : undefined);
-	return {
-		label,
-		value: (l, i) => String(read(l) ?? (i ? "No limit" : "Без лимита")),
-		change(l, d) {
-			const old = read(l);
-			const options: { maxLength?: number } = l.segmentOptions[id] ??= {};
-			if (old === undefined) options.maxLength = d > 0 ? 8 : 80;
-			else if (old + d >= 8 && old + d <= 80) options.maxLength = old + d;
-			else if (id === "model") delete options.maxLength;
-			else options.maxLength = d > 0 ? 8 : 80;
-		},
-	};
-}
-
-const settings: Setting[] = [
-	choice(["Разделитель", "Separator"], separators, {
-		block: ["Блок", "Block"], pipe: ["Черта", "Pipe"], slash: ["Слеш", "Slash"], powerline: ["Powerline", "Powerline"],
-		"powerline-thin": ["Тонкий Powerline", "Powerline thin"], ascii: ["ASCII", "ASCII"], none: ["Нет", "None"],
-	}, l => l.separator, (l, v) => l.separator = v),
-	choice(["Шкала контекста", "Context gauge"], gauges, {
-		embedded: ["В строке", "Embedded"], percentage: ["Проценты", "Percentage"], annotated: ["С подписью", "Annotated"], off: ["Выкл", "Off"],
-	}, l => l.contextLine, (l, v) => l.contextLine = v),
-	flag(["Краткий уровень мышления", "Compact thinking level"], l => l.compactThinkingLevel, (l, v) => l.compactThinkingLevel = v),
-	flag(["Показывать уровень мышления", "Show thinking level"], l => l.segmentOptions.model?.showThinkingLevel ?? true, (l, v) => (l.segmentOptions.model ??= {}).showThinkingLevel = v),
-	flag(["Провайдер модели", "Model provider"], l => l.segmentOptions.model?.showProvider ?? false, (l, v) => (l.segmentOptions.model ??= {}).showProvider = v),
-	limit(["Ширина модели", "Model width"], "model"),
-	limit(["Ширина пути", "Path width"], "path"),
-	flag(["Прозрачный фон", "Transparent background"], l => l.transparent, (l, v) => l.transparent = v),
-	flag(["Цвет сессии", "Session accent"], l => l.sessionAccent, (l, v) => l.sessionAccent = v),
-	flag(["Статус хуков", "Hook status"], l => l.showHookStatus, (l, v) => l.showHookStatus = v),
-	choice(["Имя модели", "Model display"], ["name", "id", "full"] as const, {
-		name: ["Название", "Name"], id: ["ID", "ID"], full: ["Полное", "Full"],
-	}, l => l.segmentOptions.model?.display ?? "name", (l, v) => (l.segmentOptions.model ??= {}).display = v),
-	flag(["Сокращать путь", "Abbreviate path"], l => l.segmentOptions.path?.abbreviate ?? true, (l, v) => (l.segmentOptions.path ??= {}).abbreviate = v),
-	choice(["Обрезать путь", "Truncate path"], ["start", "end"] as const, {
-		start: ["С начала", "At start"], end: ["С конца", "At end"],
-	}, l => l.segmentOptions.path?.truncate ?? "start", (l, v) => (l.segmentOptions.path ??= {}).truncate = v),
-	flag(["Убрать рабочий префикс", "Strip work prefix"], l => l.segmentOptions.path?.stripWorkPrefix ?? true, (l, v) => (l.segmentOptions.path ??= {}).stripWorkPrefix = v),
-	flag(["Git · ветка", "Git · branch"], l => l.segmentOptions.git?.showBranch ?? true, (l, v) => (l.segmentOptions.git ??= {}).showBranch = v),
-	flag(["Git · в индексе", "Git · staged"], l => l.segmentOptions.git?.showStaged ?? true, (l, v) => (l.segmentOptions.git ??= {}).showStaged = v),
-	flag(["Git · вне индекса", "Git · unstaged"], l => l.segmentOptions.git?.showUnstaged ?? true, (l, v) => (l.segmentOptions.git ??= {}).showUnstaged = v),
-	flag(["Git · неотслеживаемые", "Git · untracked"], l => l.segmentOptions.git?.showUntracked ?? true, (l, v) => (l.segmentOptions.git ??= {}).showUntracked = v),
-	choice(["Формат времени", "Time format"], ["24h", "12h"] as const, {
-		"24h": ["24 ч", "24h"], "12h": ["12 ч", "12h"],
-	}, l => l.segmentOptions.time?.format ?? "24h", (l, v) => (l.segmentOptions.time ??= {}).format = v),
-	flag(["Секунды", "Show seconds"], l => l.segmentOptions.time?.showSeconds ?? false, (l, v) => (l.segmentOptions.time ??= {}).showSeconds = v),
-	flag(["Профиль OMP", "OMP profile"], l => l.segmentOptions.pi?.showProfile ?? true, (l, v) => (l.segmentOptions.pi ??= {}).showProfile = v),
-	flag(["Сброс кредитов", "Credit reset"], l => l.segmentOptions.usage?.showResetCredits ?? true, (l, v) => (l.segmentOptions.usage ??= {}).showResetCredits = v),
-];
 
 export class Editor {
 	private draft: Layout;
-	private readonly saved: Preset[];
+	private source: Layout;
+	private saved: Preset[];
 	private tab: typeof tabs[number] = "presets";
 	private readonly cursor = { presets: 0, segments: 0, style: 0 };
-	private order: Segment[] = [];
+	private order: SegmentSlot[] = [];
 	private page = 5;
-	private dialog?: Dialog;
+	private readonly dialogs: LibraryDialogs;
+	private readonly past: Revision[] = [];
+	private readonly future: Revision[] = [];
+	private inspector?: Inspector;
 	private notice?: Words;
-	private readonly active?: Preset;
+	private active?: Preset;
 	private preferred?: string;
 	private showZeros: boolean;
-	private readonly session?: SessionView;
+	private session?: SessionView;
+	private readonly refresh?: () => SessionView;
 	private demo = false;
+	private readonly painted = new WeakMap<Layout, Painted>();
+	private sample: SessionView;
 
 	constructor(current: Layout, saved: Preset[], private language: Lang, private readonly canRestore: boolean, options: Preferences = {}) {
+		this.source = current;
 		this.draft = structuredClone(current);
 		this.saved = saved.slice();
+		this.dialogs = new LibraryDialogs(options.exchange);
 		this.showZeros = options.showZeros ?? false;
 		this.session = options.session;
+		this.refresh = options.refresh;
+		this.sample = this.session ? { ...demo, shape: this.session.shape, theme: this.session.theme } : demo;
 		this.active = matchingPreset(current, saved, options.activePreset);
 		if (this.active) {
 			this.preferred = this.active.name;
@@ -201,19 +157,62 @@ export class Editor {
 		this.arrange();
 	}
 
+	// Revisions share untouched layouts, slots and presets. Copy only the part being edited.
+	private revision(draft = this.draft): Revision {
+		return { draft, source: this.source, saved: this.saved, order: this.order, cursor: { ...this.cursor },
+			active: this.active, preferred: this.preferred, showZeros: this.showZeros };
+	}
+
+	private remember(draft = this.draft) {
+		if (this.past.length === historyLimit) this.past.shift();
+		this.past.push(this.revision(draft));
+		this.future.length = 0;
+	}
+
+	private travel(undo: boolean) {
+		const state = (undo ? this.past : this.future).pop();
+		if (!state) return;
+		(undo ? this.future : this.past).push(this.revision());
+		this.draft = state.draft;
+		this.source = state.source;
+		this.saved = state.saved;
+		this.order = state.order;
+		Object.assign(this.cursor, state.cursor);
+		this.active = state.active;
+		this.preferred = state.preferred;
+		this.showZeros = state.showZeros;
+		this.notice = undo ? ["Правка отменена", "Undone"] : ["Правка повторена", "Redone"];
+	}
+
+	private paint(layout: Layout, view: SessionView, columns: number): Painted {
+		const last = this.painted.get(layout);
+		// An asynchronous checkout replaces the snapshot's facts, not the SessionView itself.
+		if (last?.view === view && last.facts === view.facts && last.columns === columns) return last;
+		const next = { view, facts: view.facts, columns, rows: preview(layout, columns, view) };
+		this.painted.set(layout, next);
+		return next;
+	}
+
 	private get count(): number {
 		if (this.tab === "presets") return builtins.length + this.saved.length;
-		return this.tab === "segments" ? ids.length : settings.length + 1;
+		return this.tab === "segments" ? this.order.length : styleFields.length + 1;
 	}
 
 	private preset(index: number): Preset {
 		return builtins[index] ?? this.saved[index - builtins.length]!;
 	}
 
-	private arrange(focus?: Segment) {
-		this.order = [...this.draft.leftSegments, ...this.draft.rightSegments];
-		for (const id of ids) if (!this.order.includes(id)) this.order.push(id);
-		this.cursor.segments = focus ? this.order.indexOf(focus) : 0;
+	private arrange() {
+		this.order = [];
+		const enabled = new Set<Segment>();
+		for (const side of [this.draft.leftSegments, this.draft.rightSegments]) {
+			for (const id of side) {
+				this.order.push({ id });
+				enabled.add(id);
+			}
+		}
+		for (const id of ids) if (!enabled.has(id)) this.order.push({ id });
+		this.cursor.segments = 0;
 	}
 
 	private side(index: number): Side | undefined {
@@ -224,73 +223,107 @@ export class Editor {
 
 	private editSegment(key: string) {
 		const cursor = this.cursor.segments;
-		const id = this.order[cursor]!;
+		const slot = this.order[cursor]!;
+		const { id } = slot;
 		const side = this.side(cursor);
+		const index = side === "rightSegments" ? cursor - this.draft.leftSegments.length : cursor;
+		if (key === "e") {
+			const fields = segmentFields(id);
+			if (fields.length) this.inspector = { index: 0, before: this.draft, fields };
+			else this.notice = ["Нет отдельных настроек", "No extra settings"];
+			return;
+		}
 		if (key === "+" || key === "-") {
 			if (!side) return;
-			const list = this.draft[side];
-			const index = list.indexOf(id);
-			const next = index + (key === "+" ? 1 : -1);
-			if (next < 0 || next >= list.length) return;
+			const delta = key === "+" ? 1 : -1;
+			const next = index + delta;
+			if (next < 0 || next >= this.draft[side].length) return;
+			this.remember();
+			this.order = this.order.slice();
+			const list = this.draft[side].slice();
+			this.draft = { ...this.draft, [side]: list };
 			list[index] = list[next]!;
 			list[next] = id;
+			this.order[cursor] = this.order[cursor + delta]!;
+			this.order[cursor + delta] = slot;
+			this.cursor.segments += delta;
 		} else {
 			if (key !== " " && key !== "left" && key !== "right") return;
-			const target = key === "right" ? "rightSegments" : key === " " && side ? undefined : "leftSegments";
+			const restore = key === " " ? slot.previous : undefined;
+			const target = key === "right" ? "rightSegments" : key === "left" ? "leftSegments"
+				: side ? undefined : restore?.side ?? "leftSegments";
 			if (target === side) return;
-			if (side) this.draft[side].splice(this.draft[side].indexOf(id), 1);
-			if (target) this.draft[target].push(id);
+			this.remember();
+			this.order = this.order.slice();
+			this.order.splice(cursor, 1);
+			this.draft = { ...this.draft };
+			if (side) this.draft[side] = this.draft[side].toSpliced(index, 1);
+			if (target) {
+				const list = this.draft[target].slice();
+				this.draft[target] = list;
+				const rank = restore ? Math.min(restore.index, list.length) : list.length;
+				list.splice(rank, 0, id);
+				this.cursor.segments = rank + (target === "rightSegments" ? this.draft.leftSegments.length : 0);
+				this.order.splice(this.cursor.segments, 0, { id });
+			} else if (side) {
+				// Park this occurrence, not its type. Space again restores it without touching a neighbour.
+				this.cursor.segments = this.draft.leftSegments.length + this.draft.rightSegments.length;
+				this.order.splice(this.cursor.segments, 0, { id, previous: { side, index } });
+			}
 		}
-		this.arrange(id);
 	}
 
-	private store(name: string, index: number) {
-		this.saved[index] = { name, layout: structuredClone(this.draft) };
-		this.preferred = name;
+	private editField(panel: Inspector, key: string) {
+		const { index, fields, before } = panel;
+		switch (key) {
+			case "escape": case "enter": case "e":
+				if (key === "escape" || equal(this.draft, before)) this.draft = before;
+				else this.remember(before);
+				this.inspector = undefined;
+				return;
+			case "up": case "down":
+				panel.index = (index + (key === "up" ? -1 : 1) + fields.length) % fields.length;
+				return;
+			case "home": case "pageUp": panel.index = 0; return;
+			case "end": case "pageDown": panel.index = fields.length - 1; return;
+			case "left": case "right": case " ":
+				if (this.draft === before) this.draft = { ...before, segmentOptions: structuredClone(before.segmentOptions) };
+				fields[index]!.change(this.draft, key === "left" ? -1 : 1, this.source);
+				this.painted.delete(this.draft);
+		}
+	}
+
+	private changeLibrary(edit: LibraryEdit) {
+		const { index, kind } = edit;
+		const old = this.saved[index];
+		if (kind === "rename" && old?.name === edit.preset.name) return;
+		if (kind === "save" && old && old.name === this.preferred && equal(old.layout, this.draft) && equal(this.source, this.draft)) {
+			this.cursor.presets = builtins.length + index;
+			this.notice = ["Без изменений", "No changes"];
+			return;
+		}
+		this.remember();
+		this.saved = this.saved.slice();
+		if (kind === "delete") {
+			this.saved.splice(index, 1);
+			if (old === this.active) this.active = undefined;
+			if (old && old.name === this.preferred && equal(old.layout, this.source)) this.preferred = undefined;
+			this.cursor.presets = Math.min(this.cursor.presets, this.count - 1);
+			this.notice = ["Удалён в черновике", "Deletion staged"];
+			return;
+		}
+		const { preset } = edit;
+		this.saved[index] = preset;
 		this.cursor.presets = builtins.length + index;
-		this.notice = ["Пресет сохранён в черновике", "Preset staged"];
-		this.dialog = undefined;
-	}
-
-	private answer(dialog: Dialog, key: string, text?: string) {
-		if (key === "escape") {
-			this.dialog = undefined;
-			return;
-		}
-		if (dialog.kind !== "name") {
-			if (key !== " ") return;
-			if (dialog.kind === "replace") this.store(this.saved[dialog.index]!.name, dialog.index);
-			else {
-				this.saved.splice(dialog.index, 1);
-				this.cursor.presets = Math.min(this.cursor.presets, this.count - 1);
-				this.notice = ["Пресет удалён в черновике", "Deletion staged"];
-				this.dialog = undefined;
-			}
-			return;
-		}
-		const invalid: Words = ["Введите от 1 до 32 печатных знаков", "Use 1 to 32 printable characters"];
-		if (key === "enter") {
-			if (dialog.error) return;
-			const name = dialog.text.trim();
-			const folded = name.toLowerCase();
-			if (!validName(name)) dialog.error = invalid;
-			else if (builtins.some(p => p.name.toLowerCase() === folded)) dialog.error = ["Имя встроенного пресета занято", "Built-in preset name is reserved"];
-			else {
-				const index = this.saved.findIndex(p => p.name.toLowerCase() === folded);
-				if (index >= 0) this.dialog = { kind: "replace", index };
-				else if (this.saved.length >= maxPresets) dialog.error = ["Уже 100 пресетов. Замените один из них", "100 presets saved. Replace an existing one"];
-				else this.store(name, this.saved.length);
-			}
-		} else if (key === "backspace") {
-			dialog.text = dialog.text.replace(/.$/u, "");
-			dialog.error = undefined;
-		} else if (text) {
-			if (text.length > 32 * 2 || !validName(dialog.text + text)) dialog.error = invalid;
-			else {
-				dialog.text += text;
-				dialog.error = undefined;
-			}
-		}
+		if (kind === "save") {
+			this.source = preset.layout;
+			this.preferred = preset.name;
+			this.notice = ["Пресет сохранён в черновике", "Preset staged"];
+		} else if (kind === "rename") {
+			if (old && old.name === this.preferred && equal(old.layout, this.source)) this.preferred = preset.name;
+			this.notice = ["Имя изменено", "Renamed"];
+		} else this.notice = kind === "copy" ? ["Копия добавлена", "Copy added"] : ["Импорт в черновик", "Import staged"];
+		if (old && old === this.active) this.active = equal(old.layout, preset.layout) ? preset : undefined;
 	}
 
 	input(raw: string): Action | undefined {
@@ -298,8 +331,24 @@ export class Editor {
 		if (!stroke) return;
 		const { key, text } = stroke;
 		this.notice = undefined;
-		if (this.dialog) {
-			this.answer(this.dialog, key, text);
+		if (this.dialogs.open) {
+			const edit = this.dialogs.answer(key, text, this.saved, this.preset(this.cursor.presets), this.draft);
+			if (edit) this.changeLibrary(edit);
+			return;
+		}
+		switch (key) {
+			case "v": if (this.session) this.demo = !this.demo; return;
+			case "refresh":
+				if (!this.demo && this.refresh) {
+					this.session = this.refresh();
+					this.sample = { ...demo, shape: this.session.shape, theme: this.session.theme };
+					this.notice = ["Снимок обновлён", "Snapshot refreshed"];
+				}
+				return;
+			case "l": this.language = this.language === "ru" ? "en" : "ru"; return;
+		}
+		if (this.inspector) {
+			this.editField(this.inspector, key);
 			return;
 		}
 		const tab = this.tab;
@@ -310,10 +359,9 @@ export class Editor {
 				type: "apply", layout: this.draft, presets: this.saved, lang: this.language, showZeros: this.showZeros,
 				activePreset: matchingPreset(this.draft, this.saved, this.preferred)?.name,
 			};
-			case "v": if (this.session) this.demo = !this.demo; return;
 			case "r": return this.canRestore ? { type: "restore" } : undefined;
-			case "l": this.language = this.language === "ru" ? "en" : "ru"; return;
-			case "s": this.dialog = { kind: "name", text: "" }; return;
+			case "s": this.dialogs.start("s", this.preset(this.cursor.presets), this.cursor.presets >= builtins.length); return;
+			case "z": case "y": this.travel(key === "z"); return;
 			case "tab": case "backTab":
 				this.tab = tabs[(tabs.indexOf(tab) + (key === "tab" ? 1 : -1) + tabs.length) % tabs.length]!;
 				return;
@@ -328,17 +376,22 @@ export class Editor {
 		if (tab === "segments") this.editSegment(key);
 		else if (tab === "style") {
 			if (key !== "left" && key !== "right" && key !== " ") return;
-			if (index === settings.length) this.showZeros = !this.showZeros;
-			else settings[index]!.change(this.draft, key === "left" ? -1 : 1);
+			this.remember();
+			if (index === styleFields.length) this.showZeros = !this.showZeros;
+			else {
+				this.draft = { ...this.draft };
+				styleFields[index]!.change(this.draft, key === "left" ? -1 : 1, this.source);
+			}
 		} else if (key === " ") {
 			const selected = this.preset(index);
-			this.preferred = selected.name;
-			this.draft = structuredClone(selected.layout);
-			this.arrange();
+			if (this.preferred !== selected.name || !equal(this.draft, selected.layout) || this.order.some(slot => slot.previous)) {
+				this.remember();
+				this.preferred = selected.name;
+				this.source = this.draft = selected.layout;
+				this.arrange();
+			}
 			this.notice = ["Пресет загружен", "Preset loaded"];
-		} else if ((key === "d" || key === "delete") && index >= builtins.length) {
-			this.dialog = { kind: "delete", index: index - builtins.length };
-		}
+		} else this.dialogs.start(key, this.preset(index), index >= builtins.length);
 	}
 
 	private description(index: number): string {
@@ -355,80 +408,119 @@ export class Editor {
 		const ru = this.language === "ru";
 		const lang = ru ? 0 : 1;
 		const t = (a: string, b: string) => ru ? a : b;
-		const pad = (s: string, size: number) => clip(s, size) + " ".repeat(Math.max(0, size - width(s)));
 		const pair = (a: string, b: string) => pad(a, Math.max(0, n - width(b))) + b;
 		const rule = (label: string, info: string) => {
 			const title = clip(info, Math.max(0, n - width(label) - 6));
 			return `${label} ${muted("─".repeat(Math.max(1, n - width(label) - width(title) - 2)))} ${title}`;
 		};
-		const hint = (key: string, label: string) => `${warm(key)} ${white(label)}`;
 		const header: string[] = [];
 		const body: string[] = [];
 		const footer: string[] = [];
 		const position = this.cursor[this.tab];
-		const dialog = this.dialog;
+		const dialog = this.dialogs.open;
 		const session = this.demo ? undefined : this.session;
+		const view = session ?? this.sample;
+		const source = session ? t("Снимок", "Snapshot") : t("Демо", "Demo");
+		const fullWidth = new Set<number>();
+		const show = (layout: Layout) => {
+			const bars = this.paint(layout, view, columns).rows;
+			if (bars.length === 0) {
+				header.push(muted(session ? t("Нет данных или места · V Демо", "No data or space · V Demo") : t("Пустая строка", "Empty status line")));
+			}
+			for (const bar of bars) {
+				fullWidth.add(header.length);
+				header.push(bar);
+			}
+		};
 		if (rows >= 11) {
 			const title = `${mint("╱╱")} ${white(this.session && !wide ? "Studio" : "OMP Statusline Studio")}`;
-			const view = this.session ? hint(t("V/М", "V"), session ? t("Сессия", "Session") : t("Демо", "Demo")) + "   " : "";
-			header.push(dialog ? title : pair(title, view + hint(t("L/Д", "L"), t("RU → EN", "EN → RU"))));
+			const change = this.session ? hint(t("V/М", "V"), source) + "   " : "";
+			const refresh = session && this.refresh ? hint("F5", wide ? t("Обновить", "Refresh") : "↻") + "   " : "";
+			header.push(dialog ? pair(title, muted(source)) : pair(title, refresh + change + hint(t("L/Д", "L"), t("RU → EN", "EN → RU"))));
 		}
 		if (!dialog && rows >= 10) {
 			const labels = ru ? ["Пресеты", "Состав", "Стиль"] : ["Presets", "Segments", "Style"];
 			const nav = labels.map((label, i) => tabs[i] === this.tab ? mint(`› ${label}`) : muted(`  ${label}`)).join(" ");
-			const guides = wide ? `${muted("Home/End  PgUp/PgDn")}   ` : "";
-			header.push(pair(`${nav}  ${warm("Tab")}`, `${guides}${white(`${position + 1}/${this.count}`)}`));
+			const counter = this.inspector ? `${t("Поле", "Field")} ${this.inspector.index + 1}/${this.inspector.fields.length}` : `${position + 1}/${this.count}`;
+			let guides = "";
+			if (!this.inspector) {
+				const room = n - width(nav) - width(counter) - 6;
+				if (this.past.length || this.future.length) {
+					const history = [this.past.length ? hint(t("Z/Я", "Z"), t("Отменить", "Undo")) : "",
+						this.future.length ? hint(t("Y/Н", "Y"), t("Повторить", "Redo")) : ""].filter(Boolean).join("  ");
+					guides = width(history) + 2 <= room ? history + "  " :
+						(this.past.length ? warm("Z↶ ") : "") + (this.future.length ? warm("Y↷ ") : "");
+				} else if (room >= 22) guides = muted("Home/End  PgUp/PgDn   ");
+			}
+			header.push(pair(this.inspector ? nav : `${nav}  ${warm("Tab")}`, guides + white(counter)));
 		}
 		if (rows >= 20) header.push("");
 		const l = this.draft.leftSegments.length, r = this.draft.rightSegments.length;
 		const counts = t(`${l} слева   ${r} справа`, `${l} left   ${r} right`);
 		const draft = matchingPreset(this.draft, this.saved, this.preferred);
 		const draftName = draft ? ` · ${draft.name}` : "";
-		header.push(rule(mint(t("Черновик", "Draft") + clip(draftName, Math.max(0, n - 28))), this.notice ? warm(this.notice[lang]) : muted(counts)));
-		const empty = session ? t("Нет данных в сессии", "No session data") : t("Пустая строка", "Empty status line");
-		header.push(preview(this.draft, n, this.language, session) || muted(empty));
+		const short = rows < 11 || n < 42;
+		const heading = t("Черновик", "Draft") + clip(draftName, Math.max(0, n - (short ? 19 : 28)));
+		header.push(short ? pair(mint(heading), warm(source)) : rule(mint(heading), this.notice ? warm(this.notice[lang]) : muted(counts)));
+		show(this.draft);
 		if (session && this.showZeros && rows >= 15) {
-			const zeros = zeroLine(this.draft, session, this.language);
+			const { usage, tokensPerSecond, subagents } = session.facts;
+			const { input, output, cacheWrite, orchestrationInput = 0, orchestrationOutput = 0 } = usage;
+			const zeros = zeroLine(this.draft, { ...usage, total: input + output + cacheWrite + orchestrationInput + orchestrationOutput,
+				agents: subagents, rate: tokensPerSecond ?? undefined }, this.language);
 			if (zeros) header.push(muted(zeros));
 		}
 
 		if (dialog) {
-			const naming = dialog.kind === "name";
-			const title = naming ? t("Имя пресета", "Preset name") : dialog.kind === "replace"
-				? t("Заменить пресет?", "Replace preset?") : t("Удалить пресет?", "Delete preset?");
-			header.push(rule(warm(title), naming ? muted("1–32") : ""));
-			const name = naming ? dialog.text : this.saved[dialog.index]!.name;
-			let line = "";
-			for (const char of name) {
-				if (width(line + char) > n - 4) {
-					body.push(`  ${white(line)}`);
-					line = "";
-				}
-				line += char;
+			body.push(...this.dialogs.render(this.preset(this.cursor.presets), this.cursor.presets >= builtins.length,
+				lang, n, rows - header.length));
+		} else if (this.tab === "segments") {
+			const { id } = this.order[position]!;
+			const side = this.side(position);
+			const editing = this.inspector?.index;
+			if (editing !== undefined) {
+				footer.push(`${hint("↑↓", t("Поле", "Field"))}   ${hint("←→ / Space", t("Изменить", "Change"))}`);
+				footer.push(pair(hint("Enter", t("В черновик", "Keep in draft")), hint("Esc", t("Отменить правки", "Discard edits"))));
+			} else {
+				const select = hint("↑↓", t("Выбор", "Select"));
+				const directions = side ? `${hint("←→", t("Сторона", "Side"))}  ${hint("-/+", t("Порядок", "Move"))}`
+					: `${hint("←", t("Слева", "Left"))}  ${hint("→", t("Справа", "Right"))}`;
+				footer.push(`${select}  ${directions}  ${hint("Space", side ? t("Выкл", "Off") : t("Вкл", "On"))}`);
+				const edit = segmentFields(id).length ? hint(t("E/У", "E"), t("Настроить", "Edit field")) + "   " : "";
+				const restore = this.canRestore ? hint(t("R/К", "R"), t("Вернуть", "Restore")) : "";
+				footer.push(pair(edit + hint(t("S/Ы", "S"), t("Сохранить", "Save preset")), restore));
+				footer.push(pair(hint("Enter", short ? t("В профиль", "Apply") : t("Применить глобально", "Apply globally")), hint("Esc", t("Отмена", "Cancel"))));
 			}
-			body.push(`  ${white(line)}${naming ? mint("▏") : ""}`);
-			if (naming && dialog.error) body.push(warm(dialog.error[lang]));
-			else body.push(muted(t("Изменения вступят в силу после применения", "Changes take effect only when you apply")));
-			const action = naming ? hint("Enter", t("Сохранить в черновике", "Save to draft")) : hint("Space", dialog.kind === "replace" ? t("Заменить", "Replace") : t("Удалить", "Delete"));
-			footer.push(pair(action, hint("Esc", t("Назад", "Back"))));
+			if (rows >= 20) footer.unshift("");
+			while (footer.length > 1 && header.length + footer.length >= rows) footer.shift();
+			if (rows >= 20) header.push("");
+			if (rows - header.length - footer.length >= 3) header.push(segmentMap(this.draft, position, lang, n));
+			if (rows >= 20) header.push("");
+			this.page = Math.max(1, rows - header.length - footer.length);
+			const bar = this.paint(this.draft, view, columns);
+			if ((wide || this.inspector) && bar.selected?.id !== id) {
+				bar.selected = { id, sample: previewSegment(id, this.draft, inspectorWidth(n), view) };
+			}
+			body.push(...segmentPanel({ draft: this.draft, order: this.order, position, lang, columns: n, rows: this.page,
+				editing, sample: bar.selected?.sample, shared: this.order.some((slot, i) => i !== position && slot.id === id) }));
 		} else {
 			const pick = hint("↑↓", t("Выбор", "Select"));
 			if (this.tab === "presets") {
 				const selected = this.preset(position);
-				header.push(rule(lavender(t("Просмотр", "Preview")), lavender(selected.name)));
-				header.push(preview(selected.layout, n, this.language, session) || muted(empty));
-				if (!wide) header.push(lavender(this.description(position)));
-				const remove = position >= builtins.length ? `   ${hint(t("D/В", "D"), t("Удалить", "Delete"))}` : "";
-				footer.push(`${pick}   ${hint("Space", t("В черновик", "Load into draft"))}${remove}`);
-			} else if (this.tab === "segments") {
-				const side = this.side(position);
-				const edit = side ? `${hint("Space", t("Выкл", "Off"))}  ${hint("←→", t("Сторона", "Side"))}  ${hint("-/+", t("Порядок", "Move"))}`
-					: `${hint("Space", t("Вкл", "On"))}  ${hint("←", t("Слева", "Left"))}  ${hint("→", t("Справа", "Right"))}`;
-				footer.push(`${pick}  ${edit}`);
+				if (!equal(selected.layout, this.draft) && rows >= 9) {
+					header.push(rule(lavender(t("Просмотр", "Preview")), lavender(selected.name)));
+					show(selected.layout);
+				}
+				if (!wide && rows >= 12) header.push(lavender(this.description(position)));
+				footer.push(pair(`${pick}  ${hint("Space", t("В черновик", "Load into draft"))}`, hint(t("M/Ь", "M"), t("Действия", "Actions"))));
 			} else footer.push(`${pick}   ${hint("←→ / Space", t("Изменить", "Change"))}`);
 			const restore = this.canRestore ? hint(t("R/К", "R"), t("Вернуть исходное", "Restore original")) : "";
-			footer.push(pair(hint(t("S/Ы", "S"), t("Сохранить черновик", "Save draft as preset")), restore));
-			footer.push(pair(hint("Enter", t("Применить глобально", "Apply globally")), hint("Esc", t("Отмена", "Cancel"))));
+			footer.push(pair(hint(t("S/Ы", "S"), wide ? t("Сохранить черновик", "Save draft as preset") : t("Сохранить", "Save draft")), restore));
+			footer.push(pair(hint("Enter", short ? t("В профиль", "Apply") : t("Применить глобально", "Apply globally")), hint("Esc", t("Отмена", "Cancel"))));
+			if (rows < 10) {
+				footer.splice(1, 1);
+				if (rows < 7) footer.shift();
+			}
 			if (rows >= 20) {
 				header.push("");
 				footer.unshift("");
@@ -448,16 +540,8 @@ export class Editor {
 						const row = pad(name, 36) + (focused ? lavender : muted)(this.description(i));
 						body.push(active ? pair(row + "  ", mark) : row);
 					} else body.push(active ? pair(name, mark) : i < builtins.length ? name : pair(name, muted(t("Свой", "Personal"))));
-				} else if (this.tab === "segments") {
-					const id = this.order[i]!;
-					const side = this.side(i);
-					const tint = id === "model" ? lavender : id === "cost" ? warm : white;
-					const label = (focused ? mint : side ? tint : muted)(segments[id][lang]);
-					const name = pointer + label;
-					const info = side === "leftSegments" ? `${t("Слева", "Left")}  ${i + 1}/${l}` : `${t("Справа", "Right")}  ${i + 1 - l}/${r}`;
-					body.push(pair(wide ? pad(name, 36) + muted(id) : name, side ? ink(info) : muted(t("Выкл", "Off"))));
 				} else {
-					const field = settings[i];
+					const field = styleFields[i];
 					const label = field ? field.label[lang] : t("Нулевые счётчики", "Zero counters");
 					const value = field ? field.value(this.draft, lang) : this.showZeros ? t("Вкл", "On") : t("Выкл", "Off");
 					body.push(pair(pointer + ink(label), focused ? mint(`‹ ${value} ›`) : muted(`${value}  `)));
@@ -466,7 +550,7 @@ export class Editor {
 		}
 		header.push(...body, ...footer);
 		header.length = Math.min(header.length, rows);
-		for (let i = 0; i < header.length; i++) header[i] = " " + clip(header[i]!, n);
+		for (let i = 0; i < header.length; i++) if (!fullWidth.has(i)) header[i] = " " + clip(header[i]!, n);
 		return header;
 	}
 }

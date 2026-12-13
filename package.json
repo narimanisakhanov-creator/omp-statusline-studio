@@ -1,7 +1,7 @@
 {
   "name": "omp-statusline-studio",
-  "version": "1.1.0",
-  "description": "A keyboard-first status line editor for Oh My Pi. Six layouts, live previews and personal presets in English and Russian.",
+  "version": "2.0.0",
+  "description": "Visual status line editor for Oh My Pi with session previews, per-segment controls, undo and portable presets in English and Russian.",
   "type": "module",
   "private": true,
   "packageManager": "bun@1.4.4",

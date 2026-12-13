@@ -1,0 +1,135 @@
+import { randomUUID } from "node:crypto";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { join, resolve } from "node:path";
+import { validName, type Layout, type Preset } from "./model.ts";
+import { assertLayout } from "./storage.ts";
+
+const maxBytes = 16 * 1024;
+const maxPerSide = 64;
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+// Storage also accepts OMP snapshots. A portable layout has no preset selector
+// and each section supports only its own options, even for boolean values.
+type Options = Required<Layout["segmentOptions"]>;
+const optionKeys = {
+	model: { showThinkingLevel: true, showProvider: true, display: true, maxLength: true },
+	path: { maxLength: true, abbreviate: true, truncate: true, stripWorkPrefix: true },
+	git: { showBranch: true, showStaged: true, showUnstaged: true, showUntracked: true },
+	time: { format: true, showSeconds: true },
+	pi: { showProfile: true },
+	usage: { showResetCredits: true },
+} satisfies { [K in keyof Options]: Record<keyof Options[K], true> };
+
+function check(ok: unknown): asserts ok {
+	if (!ok) throw new Error("Invalid preset exchange data or path");
+}
+
+function checkedPreset(name: unknown, layout: unknown): Preset {
+	check(typeof name === "string" && validName(name) && !/\p{Cs}/u.test(name));
+	assertLayout(layout);
+	check(!Object.hasOwn(layout, "preset"));
+	for (const side of [layout.leftSegments, layout.rightSegments]) {
+		check(side.length <= maxPerSide && Object.keys(side).length === side.length);
+	}
+	for (const [section, options] of Object.entries(layout.segmentOptions)) {
+		check(Object.hasOwn(optionKeys, section));
+		const allowed = optionKeys[section as keyof Options];
+		check(Object.keys(options).every(key => Object.hasOwn(allowed, key)));
+	}
+	return { name, layout };
+}
+
+const device = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i;
+function safeFilename(filename: string): boolean {
+	if (typeof filename !== "string" || device.test(filename) || filename.includes("..")) return false;
+	return /^[\p{L}\p{M}\p{N}_()-][\p{L}\p{M}\p{N}_(). -]*\.json$/iu.test(filename);
+}
+
+function regular(file: Stats | undefined): file is Stats {
+	return !!file && file.isFile() && !file.isSymbolicLink() && file.nlink === 1;
+}
+
+function directory(path: string, create: boolean): boolean {
+	let dir = lstatSync(path, { throwIfNoEntry: false });
+	if (!dir) {
+		if (!create) return false;
+		try { mkdirSync(path, { mode: 0o700 }); }
+		catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+		dir = lstatSync(path);
+	}
+	check(dir.isDirectory() && !dir.isSymbolicLink());
+	return true;
+}
+
+function readJson(path: string): unknown {
+	const before = lstatSync(path);
+	check(regular(before));
+	const fd = openSync(path, process.platform === "win32" ? "r" : constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+	try {
+		const file = fstatSync(fd);
+		check(regular(file) && file.dev === before.dev && file.ino === before.ino && file.size <= maxBytes);
+		// Bound the read itself, even if the file grows after fstat.
+		const bytes = Buffer.allocUnsafe(file.size + 1);
+		let length = 0;
+		while (length < bytes.length) {
+			const n = readSync(fd, bytes, length, bytes.length - length, null);
+			if (!n) break;
+			length += n;
+		}
+		check(length === file.size);
+		return JSON.parse(utf8.decode(bytes.subarray(0, length)));
+	} finally { closeSync(fd); }
+}
+
+export function presetExchange(agentDir: string) {
+	const profile = resolve(agentDir);
+	const folder = join(profile, "statusline-presets");
+
+	const ready = (create = false) => directory(profile, create) && directory(folder, create);
+
+	return {
+		list(): string[] {
+			if (!ready()) return [];
+			return readdirSync(folder).filter(name => safeFilename(name)
+				&& regular(lstatSync(join(folder, name), { throwIfNoEntry: false }))).sort();
+		},
+		read(filename: string): Preset {
+			check(safeFilename(filename) && ready());
+			const data = readJson(join(folder, filename));
+			check(data && typeof data === "object" && "version" in data && data.version === 1
+				&& "name" in data && "layout" in data && Object.keys(data).length === 3);
+			return checkedPreset(data.name, data.layout);
+		},
+		write({ name, layout }: Preset): string {
+			const data = JSON.stringify({ version: 1, ...checkedPreset(name, layout) }, null, 2) + "\n";
+			check(Buffer.byteLength(data) <= maxBytes && ready(true));
+			const stem = name.trim().replace(/[^\p{L}\p{M}\p{N}_() -]+/gu, "_");
+			const base = safeFilename(stem + ".json") ? stem : "_" + stem;
+			let filename = base + ".json";
+			for (;;) {
+				let fd: number;
+				const path = join(folder, filename);
+				try { fd = openSync(path, "wx", 0o600); }
+				catch (error) {
+					if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+					filename = `${base} (${randomUUID().slice(0, 8)}).json`;
+					continue;
+				}
+				let created: Stats | undefined;
+				try {
+					try {
+						created = fstatSync(fd);
+						writeFileSync(fd, data);
+					} finally { closeSync(fd); }
+				} catch (error) {
+					const current = lstatSync(path, { throwIfNoEntry: false });
+					if (created && current && current.dev === created.dev && current.ino === created.ino) unlinkSync(path);
+					throw error;
+				}
+				return filename;
+			}
+		},
+	};
+}

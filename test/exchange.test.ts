@@ -1,0 +1,157 @@
+import { expect, test } from "bun:test";
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { presetExchange } from "../src/exchange.ts";
+import { baseLayout } from "../src/model.ts";
+import { builtins } from "../src/presets.ts";
+
+function profile(run: (agentDir: string, folder: string) => void) {
+	const agentDir = mkdtempSync(join(tmpdir(), "studio-exchange-"));
+	try { run(agentDir, join(agentDir, "statusline-presets")); }
+	finally { rmSync(agentDir, { recursive: true }); }
+}
+
+test("export shares only the named layout, preserving Unicode, repeated segments and explicit options", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		const layout = baseLayout();
+		layout.leftSegments = ["model", "path", "model"];
+		layout.rightSegments = [];
+		layout.segmentOptions = { model: { display: "full", showProvider: false }, path: { maxLength: 96 } };
+		const name = "Поток 2 茶";
+		const source = { ...builtins[0], name, layout, activePreset: "private", original: {}, showZeros: true };
+		const filename = files.write(source);
+		expect(filename).toContain(name);
+		const path = join(folder, filename);
+		expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ version: 1, name, layout });
+		if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
+		expect(files.read(filename)).toEqual({ name, layout });
+	});
+});
+
+test("profiles share nothing until a file is copied manually", () => {
+	profile((first, source) => profile((second, destination) => {
+		const a = presetExchange(first);
+		const b = presetExchange(second);
+		const filename = a.write(builtins[0]);
+		expect(b.list()).toEqual([]);
+		expect(readdirSync(second)).toEqual([]);
+		expect(() => b.read(filename)).toThrow();
+		mkdirSync(destination);
+		writeFileSync(join(destination, "Мой вариант.json"), readFileSync(join(source, filename)));
+		expect(b.read("Мой вариант.json")).toEqual({ name: builtins[0].name, layout: builtins[0].layout });
+		expect(a.list()).toEqual([filename]);
+	}));
+});
+
+test("repeated exports never replace an existing file or another export", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		mkdirSync(folder);
+		writeFileSync(join(folder, "Dev.json"), "not a preset");
+		const first = files.write({ name: "Dev", layout: builtins[0].layout });
+		const second = files.write({ name: "Dev", layout: builtins[1].layout });
+		expect(readFileSync(join(folder, "Dev.json"), "utf8")).toBe("not a preset");
+		expect(files.read(first).layout).toEqual(builtins[0].layout);
+		expect(files.read(second).layout).toEqual(builtins[1].layout);
+	});
+});
+
+test("only a bounded v1 preset with section-specific options can be imported", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		mkdirSync(folder);
+		const layout = baseLayout();
+		const data = { version: 1, name: "Desk", layout };
+		const file = join(folder, "input.json");
+		for (const patch of [
+			{ version: 2 }, { version: "1" }, { version: undefined }, { original: {} }, { activePreset: "Desk" },
+			{ ru: "description" }, { name: "bad\x1b[2J" }, { name: "bad\u202e" }, { name: "x".repeat(33) },
+			{ layout: { ...layout, preset: "custom" } }, { layout: { ...layout, leftSegments: ["unknown"] } },
+			{ layout: { ...layout, rightSegments: Array(65).fill("time") } },
+		]) {
+			writeFileSync(file, JSON.stringify({ ...data, ...patch }));
+			expect(() => files.read("input.json")).toThrow();
+		}
+		for (const segmentOptions of [
+			{ model: { showSeconds: true } }, { git: { maxLength: 4 } }, { pi: { custom: false } },
+			{ status: {} }, { time: { format: "bad" } }, { path: { maxLength: 0 } }, { usage: { showResetCredits: 1 } },
+		]) {
+			writeFileSync(file, JSON.stringify({ ...data, layout: { ...layout, segmentOptions } }));
+			expect(() => files.read("input.json")).toThrow();
+		}
+		const invalidUtf8 = Buffer.from(JSON.stringify(data));
+		invalidUtf8[invalidUtf8.indexOf("Desk")] = 0xff;
+		for (const text of ["{broken", invalidUtf8, " ".repeat(16 * 1024) + JSON.stringify(data)]) {
+			writeFileSync(file, text);
+			expect(() => files.read("input.json")).toThrow();
+		}
+		expect(() => files.write({ name: "bad\nname", layout })).toThrow();
+		const wrong = { ...layout, segmentOptions: { git: { showBranch: true, showProvider: false } } };
+		expect(() => files.write({ name: "Desk", layout: wrong })).toThrow();
+		expect(() => files.write({ name: "Desk", layout: { ...layout, leftSegments: Array(65).fill("git") } })).toThrow();
+		expect(readdirSync(folder)).toEqual(["input.json"]);
+	});
+});
+
+test("listing and opening accept safe leaf names only; preset titles are never paths", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		mkdirSync(folder);
+		const json = JSON.stringify({ version: 1, name: "OK", layout: baseLayout() });
+		writeFileSync(join(agentDir, "outside.json"), json);
+		for (const name of ["Я 2.json", "А 1.json", ".hidden.json", "wrong.txt", "bad\u202e.json"]) {
+			writeFileSync(join(folder, name), json);
+		}
+		mkdirSync(join(folder, "directory.json"));
+		expect(files.list()).toEqual(["А 1.json", "Я 2.json"]);
+		for (const name of ["../outside.json", "..\\outside.json", join(agentDir, "outside.json"), "./Я 2.json",
+			"sub/../Я 2.json", ".hidden.json", "wrong.txt", "bad\u202e.json", "Я 2.json:stream.json", "NUL.json"]) {
+			expect(() => files.read(name)).toThrow();
+		}
+		for (const name of ["../outside", "..\\outside", "C:drive", "CON", "LPT1.txt"]) {
+			const filename = files.write({ name, layout: baseLayout() });
+			expect(readdirSync(folder)).toContain(filename);
+			expect(files.list()).toContain(filename);
+			expect(files.read(filename).name).toBe(name);
+		}
+		expect(readFileSync(join(agentDir, "outside.json"), "utf8")).toBe(json);
+	});
+});
+
+test("a linked preset cannot bring in a file from outside the exchange folder", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		mkdirSync(folder);
+		const outside = join(agentDir, "outside.json");
+		const data = JSON.stringify({ version: 1, name: "External", layout: baseLayout() });
+		writeFileSync(outside, data);
+		linkSync(outside, join(folder, "hard.json"));
+		expect(() => files.read("hard.json")).toThrow();
+		if (process.platform !== "win32") {
+			const target = join(agentDir, "target.json");
+			writeFileSync(target, data);
+			symlinkSync(target, join(folder, "link.json"));
+			expect(() => files.read("link.json")).toThrow();
+		}
+		expect(files.list()).toEqual([]);
+		const exported = files.write({ name: "hard", layout: baseLayout() });
+		expect(files.list()).toEqual([exported]);
+		expect(readFileSync(outside, "utf8")).toBe(data);
+	});
+});
+
+test("a redirected exchange folder cannot disclose or receive presets", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		const outside = join(agentDir, "other");
+		mkdirSync(outside);
+		writeFileSync(join(outside, "external.json"), JSON.stringify({ version: 1, name: "Other", layout: baseLayout() }));
+		symlinkSync(outside, folder, process.platform === "win32" ? "junction" : "dir");
+		expect(() => files.list()).toThrow();
+		expect(() => files.read("external.json")).toThrow();
+		expect(() => files.write(builtins[0])).toThrow();
+		expect(readdirSync(outside)).toEqual(["external.json"]);
+	});
+});

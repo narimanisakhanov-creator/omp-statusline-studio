@@ -38,7 +38,7 @@ export function initialDraft({ values }: Snapshot): Layout {
 	if (pathLimit) opts.path = { maxLength: pathLimit, ...opts.path };
 	if (preset === "compact") opts.model = { showThinkingLevel: false, ...opts.model };
 	if (preset === "minimal" || preset === "compact") {
-		opts.git = { showUntracked: false, showStaged: preset !== "minimal", showUnstaged: true, ...opts.git };
+		opts.git = { showUntracked: false, showStaged: preset !== "minimal", showUnstaged: preset !== "minimal", ...opts.git };
 	}
 	if (preset === "nerd") opts.time = { showSeconds: true, ...opts.time };
 	return draft;

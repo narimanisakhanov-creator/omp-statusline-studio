@@ -55,15 +55,48 @@ Use `↑` `↓` to preview a preset and `Space` to load it into the draft. `Ente
 
 ![Moving the counter, naming Dev and reopening Studio to see it marked Active](assets/dev-en.gif)
 
+## Edit a segment
+
+In **Segments**, select a field with `↑` `↓`. The map under the preview shows the left and right groups in order. Brackets mark the selection on the map without changing the actual preview. The list includes fields even when OMP hides them.
+
+1. Select **Model** and press `E`. Settings appear on the right in wide terminals and replace the list in narrow ones.
+2. Use `↑` `↓` to select **Model width**, for example. Press `←` `→` or `Space` to change it. The sample shows the field in isolation; the full preview shows how it fits with the other fields.
+3. `Enter` keeps the edits in your draft. `Esc` discards just this edit. Back in the list, press `Enter` to apply the draft to your profile or `Esc` to exit without saving.
+
+Model, directory, Git, clock, logo and account limits have their own settings. Editing a disabled field does not enable it. If a field appears more than once, moving it affects only the selected copy, but all copies share the same format. **Style** controls the separator, gauge, background and session accent.
+
+## Manage presets
+
+Select a row in **Presets** and press `M` for **Actions**. The shortcuts also work directly in the list.
+
+| Key | Action |
+| --- | --- |
+| `C` | Copy the **selected** preset under a new name without changing the draft. Built-ins can be copied too. |
+| `N` | Rename a personal preset. Type a new name and press `Enter`. |
+| `D` | Delete a personal preset after confirming with `Space`. |
+| `X` | Export the selected preset. Confirm with `Space` to write the file immediately. |
+| `I` | Choose a file to import. Press `Enter`, then press `Enter` again to keep its name or type a new one. |
+
+`S` saves the **draft**, not the selected row. Only `S` can overwrite an existing name, and it requires separate confirmation. Press `Z` to undo or `Y` to redo. The last 64 changes are available until you exit. Edits accepted together in one field panel count as one change.
+
+Copies and imports are added to the list. Press `Space` to load one. `Enter` in the main editor saves the library and applies the current draft to the profile. `Esc` discards pending changes but does not remove exported files.
+
+### Transfer to another profile
+
+Open `statusline-presets/` in the directory shown by `omp config path`. Copy the exported `.json` into the same subfolder of the target profile (create it if needed) and press `I` in **Presets**. Use regular files, not links. Letters, numbers, spaces, hyphens and underscores work in file names.
+
+Each file contains the format version, name and layout of one preset, with no session data, other presets or profile backup. Exchange limits: 16 KiB, up to 64 segments per side. Export creates a separate file on conflict; import asks for a different name. Existing 1.1 libraries need no conversion.
+
 ## Reference
 
 <details>
 <summary>Keys, language and demo data</summary>
 
-- `Tab` / `Shift+Tab` switch tabs. In **Segments**, `Space` toggles a field, `←` `→` change sides and `-` `+` change the order.
+- `Tab` / `Shift+Tab` switch tabs. In **Segments**, `Space` toggles a field, `←` `→` change sides and `-` `+` change the order. Press `Space` again to restore the hidden field to its previous position in the draft.
 - `D` / `Delete` removes a personal preset. Confirm deletion or overwriting with `Space`. Save up to 100 presets with case-insensitive names of up to 32 characters.
 - `L` switches languages. `/statusline` uses your saved language or system locale. `/statusline ru` opens the Russian version.
-- `V` switches between a session snapshot and the demo data shown in the GIFs. `~` marks a sample value.
+- `V` switches between **Snapshot** and **Demo**. `F5` refreshes the snapshot without resetting your draft. Snapshot never substitutes sample values. If a field has no data or does not fit, press `V` to try it with demo data.
+- Studio reads local Git or jj status when OMP has Git integration enabled. It makes no network requests for pull requests or account limits. Preview those fields, active time, extension statuses, collaborators and streams in Demo.
 
 </details>
 
@@ -72,7 +105,7 @@ Use `↑` `↓` to preview a preset and `Space` to load it into the draft. `Ente
 
 OMP calls a user-defined layout `custom`. Studio shows its name, such as **Dev**. **Active** marks the applied layout, while `›` marks the preview. Check for project settings that override your profile.
 
-OMP may hide fields in narrow windows. For longer names, check **Style → Model width** or **Model display → ID**. Enable **Style → Zero counters** to show zeros in a separate row below the prompt.
+OMP may hide fields in narrow windows. For longer names, open **Segments → Model → E** and check **Model width** and **Model display**. Enable **Style → Zero counters** to show zeros in a separate row below the prompt.
 
 </details>
 

@@ -14,12 +14,22 @@ test("editing a standard OMP preset starts from its visible groups, not hidden c
 	const draft = initialDraft(before);
 	expect(draft.leftSegments).toEqual(["vim", "path", "git"]);
 	expect(draft.segmentOptions.path?.maxLength).toBe(30);
+	expect(draft.segmentOptions.git?.showUnstaged).toBe(false);
 	draft.leftSegments.splice(0, 1);
 	const after = applyDraft(before, draft);
 	expect(after.values.preset).toBe("custom");
 	expect(after.values.leftSegments).toEqual(["path", "git"]);
 	expect(after.assigned).not.toContain("transparent");
 	expect(before.values.preset).toBe("minimal");
+});
+
+test("compact keeps unstaged changes and explicit Git overrides beat the minimal preset", () => {
+	const before = original();
+	before.values.preset = "compact";
+	expect(initialDraft(before).segmentOptions.git?.showUnstaged).toBe(true);
+	before.values.preset = "minimal";
+	before.values.segmentOptions.git = { showUnstaged: true };
+	expect(initialDraft(before).segmentOptions.git?.showUnstaged).toBe(true);
 });
 
 test("an explicitly empty side and custom overrides survive reopening", () => {

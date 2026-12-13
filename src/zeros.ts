@@ -1,6 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import type { Lang, Layout, Segment } from "./model.ts";
-import { counters, type Counters } from "./session.ts";
+import { readings, type Counters } from "./session.ts";
 
 const labels: Partial<Record<Segment, [keyof Counters, string, string]>> = {
 	token_in: ["input", "вход 0", "in 0"],
@@ -51,8 +51,7 @@ export function createZeroWidget(api: ExtensionAPI, load: () => Options) {
 			const idle = ctx.isIdle();
 			const { leftSegments, rightSegments } = options.layout;
 			const needsRate = idle && (leftSegments.includes("token_rate") || rightSegments.includes("token_rate"));
-			const data = counters(ctx, needsRate);
-			if (needsRate && data.rate === undefined) data.rate = 0;
+			const data = readings(api, ctx, needsRate, Date.now(), false);
 			text = zeroLine(options.layout, data, options.lang);
 			busy = !idle || data.agents > 0;
 		}
@@ -65,7 +64,8 @@ export function createZeroWidget(api: ExtensionAPI, load: () => Options) {
 
 	function update(ctx: ExtensionContext, next: Options) {
 		if (!mainTui(ctx)) return;
-		options = next;
+		options = next && (next.layout.leftSegments.some(id => labels[id]) || next.layout.rightSegments.some(id => labels[id]))
+			? next : undefined;
 		refresh(ctx);
 	}
 
@@ -76,8 +76,7 @@ export function createZeroWidget(api: ExtensionAPI, load: () => Options) {
 		if (displayed) ctx.ui.setWidget(widget, undefined, { placement: "belowEditor" });
 		displayed = "";
 		focusedSubagent = false;
-		options = load();
-		refresh(ctx);
+		update(ctx, load());
 	}
 
 	function changed(_event: unknown, ctx: ExtensionContext) {
