@@ -1,130 +1,117 @@
-# Statusline Studio for Oh My Pi
-
-[Русский](README.md) · [Install](#install) · [Create a preset](#create-a-preset)
-
-Edit the OMP status line in your terminal. Keep just the model and context percentage, or add your Git branch, token rate and cost. Compare layouts before changing your profile.
-
-![Orbit stays in the draft while the preview switches between Forge and Flow. Space loads Flow and Enter applies it. On reopening Studio, Flow is marked Active.](assets/presets-en.gif)
+<div align="center">
+  <h1><img src="assets/logo.png" alt="Statusline Studio" width="100%"></h1>
+  <p>Edit your <a href="https://github.com/can1357/oh-my-pi">Oh My Pi</a> status line in the terminal. Choose from six presets or build your own.</p>
+  <p>
+    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Latest release"></a>
+    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests on main"></a>
+    <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.0"><img src="https://img.shields.io/badge/OMP-19.6.0-5162a5" alt="Tested with OMP 19.6.0"></a>
+  </p>
+  <p>
+    <a href="#install">Install</a> ·
+    <a href="#create-a-preset">Create a preset</a> ·
+    <a href="#reference">Reference</a> ·
+    <a href="README.md">Русский</a>
+  </p>
+  <img src="assets/presets-en.gif" alt="Comparing Forge and Flow against Orbit, then applying Flow">
+</div>
 
 ## Install
 
-You need [Oh My Pi](https://github.com/can1357/oh-my-pi) and Git. Tested with OMP 19.6.0. Run in your terminal:
+You need OMP and Git. Run in your terminal:
 
 ```sh
 omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json
 omp plugin install omp-statusline-studio@omp-statusline-studio
 ```
 
-Start a new interactive `omp` session. Type **`/statusline en`** in the prompt and press `Enter`.
+For automatic updates at startup, we recommend **`/settings` → Marketplace Auto-Update → Auto** (`auto`). This affects **all Marketplace plugins** in your profile and the current project.
 
-![Typing /statusline en in OMP, seeing the command suggestion and opening the Presets tab.](assets/open-en.gif)
+Start a new OMP session, type **`/statusline en`** and press `Enter`.
 
-Without an argument, `/statusline` uses your saved language or system locale. Use `/statusline ru` for Russian.
+![Typing /statusline en and opening the Presets tab](assets/open-en.gif)
 
-Use the arrows to preview a preset. **Space** loads it into the draft. **Enter** applies the draft to the current profile. **Esc** closes the editor without saving.
+Use `↑` `↓` to preview a preset and `Space` to load it into the draft. `Enter` applies the draft to your entire profile. `Esc` exits without saving.
 
-## Choose a layout
+<details>
+<summary>Which preset should I choose?</summary>
 
-| Preset | What stays visible |
+| Preset | What you see |
 | --- | --- |
-| **Orbit** | Model, directory, context usage, window size and cost |
-| **Focus** | Short model name and context percentage for a narrow pane |
+| **Orbit** | Model, folder, context and cost |
+| **Focus** | Model and context percentage for narrow panes |
 | **Forge** | Git branch, changes, pull request and model |
 | **Flow** | Token rate, token count, elapsed time and clock |
-| **Ledger** | Cost, account limits and cache activity |
-| **Relay** | Subagents, extension status, collaborators and streams |
+| **Ledger** | Cost, limits and cache activity |
+| **Relay** | Subagents, extensions, collaborators and streams |
+
+</details>
 
 ## Create a preset
 
-Start with **Flow** and build **Dev**. Keep the token rate next to the model and move the total token count to the right.
-
-1. Highlight **Flow** and press `Space`. Press `Tab` to open **Segments**.
-2. Select **Total tokens** and press `→`. The counter moves to the right in the draft.
+1. Select **Flow**, press `Space`, then `Tab` to open **Segments**.
+2. Select **Total tokens** and press `→` to move the counter to the right.
 3. Press `S`, type `Dev` and press `Enter` to confirm the name.
-4. **Press `Enter` again in the editor** to save and apply the preset. Reopen `/statusline en` and look for **Active** next to **Dev**.
+4. **Press `Enter` again** to save and apply **Dev**.
 
-![An OMP session showing the token counter moving to the right, the name Dev being entered, and the saved preset becoming active.](assets/dev-en.gif)
-
-Studio opens with a snapshot of the session. A `~` marks a sample value. The preset comparison and **Dev** recordings use demo data, which you can toggle with `V`.
+![Moving the counter, naming Dev and reopening Studio to see it marked Active](assets/dev-en.gif)
 
 ## Reference
 
 <details>
-<summary><strong>Keyboard and settings</strong></summary>
+<summary>Keys, language and demo data</summary>
 
-| Keys | Action |
-| --- | --- |
-| `Tab` / `Shift+Tab` | Switch between Presets, Segments and Style |
-| `↑` `↓` | Highlight an item without changing the draft |
-| `Space` | Load a preset, toggle a segment or cycle an option |
-| `←` `→` | Choose a side for a segment or change a style setting |
-| `-` `+` | Reorder a segment on its side |
-| `S` | Name the draft |
-| `D` / `Delete` | Remove a personal preset. Deleting and overwriting require confirmation with Space |
-| `L` | Switch the editor language |
-| `V` | Switch between the session snapshot and demo data |
-| `Enter` | Confirm a name in the prompt. In the editor, apply the draft and save presets and language |
-| `Esc` | Dismiss a prompt or exit without saving |
-| `R` | Request the original layout, then confirm in OMP |
-
-Choose from 29 segments, seven separators and four context gauge styles. Each profile holds up to 100 personal presets. Names are case-insensitive and up to 32 characters long.
+- `Tab` / `Shift+Tab` switch tabs. In **Segments**, `Space` toggles a field, `←` `→` change sides and `-` `+` change the order.
+- `D` / `Delete` removes a personal preset. Confirm deletion or overwriting with `Space`. Save up to 100 presets with case-insensitive names of up to 32 characters.
+- `L` switches languages. `/statusline` uses your saved language or system locale. `/statusline ru` opens the Russian version.
+- `V` switches between a session snapshot and the demo data shown in the GIFs. `~` marks a sample value.
 
 </details>
 
 <details>
-<summary><strong>Why does OMP say custom when Studio says Dev?</strong></summary>
+<summary>Why does OMP say custom? Why are some fields missing?</summary>
 
-OMP calls a user-defined layout `custom`. Studio matches the layout against your presets. **Active** marks the applied layout. The `›` cursor marks the one you are previewing. If you change the segments or style without naming the result, Studio calls it a custom layout.
+OMP calls a user-defined layout `custom`. Studio shows its name, such as **Dev**. **Active** marks the applied layout, while `›` marks the preview. Check for project settings that override your profile.
 
-Studio recognizes presets from version 1.0 by their settings. If two presets match, select the name you want and press `Space`, then `Enter`. Studio does not reapply a remembered preset over changes made elsewhere. Check whether a project configuration, overlay or temporary setting overrides your status line.
-
-</details>
-
-<details>
-<summary><strong>Why are some values missing?</strong></summary>
-
-OMP draws the actual status line. It may hide fields or add markers in narrow terminals. In `band` and `box` modes, the embedded gauge places the percentage at the fill boundary and the window size on the right.
-
-- **Model name cut short?** Adjust **Style → Model width** or choose **Model display → ID**. The provider toggle controls the `provider/` prefix, not words in the display name. Compact thinking puts a glyph before the model name.
-- **Want zeros instead of empty fields?** In **Style**, press `End`, select **Zero counters**, then press `Space` and `Enter`. An extra row below the composer shows zeros for enabled token counts, cache reads and writes, idle throughput and background tasks. Nonzero values stay on the native bar. Missing throughput during a reply is not treated as zero. The extra row is off by default.
+OMP may hide fields in narrow windows. For longer names, check **Style → Model width** or **Model display → ID**. Enable **Style → Zero counters** to show zeros in a separate row below the prompt.
 
 </details>
 
 <details>
-<summary><strong>What gets saved? How do I restore my line?</strong></summary>
+<summary>What gets saved? How do I restore my line?</summary>
 
-Browsing does not write settings. Applying a draft changes only `statusLine.*` in OMP. Your model, theme and composer shape stay the same.
+Studio changes only `statusLine.*` in OMP. The directory shown by `omp config path` contains `statusline-studio.json` with your presets, active name, language, zero-counter preference and original line from before the first apply. No telemetry or model calls.
 
-The directory printed by `omp config path` contains `statusline-studio.json`. It stores your presets, active name, language, zero-counter preference and the status line from **before the first apply**. Press `R` to restore that baseline, including which keys were unset, and turn off the extra row. Saved presets stay in the library. Unsaved drafts are discarded.
-
-Studio sends no telemetry and makes no model calls. Throughput uses the last reply’s output token count and duration, not message content. The editor needs no separate Bun, Node.js or font installation.
+Press `R` and confirm to restore the original line and turn off the extra row. Saved presets stay in your library. Unsaved drafts are discarded.
 
 </details>
 
 <details>
-<summary><strong>Update or uninstall</strong></summary>
+<summary>Automatic updates, manual updates and removal</summary>
 
-Update the catalog and plugin:
+Enable `auto` for all Marketplace plugins from the terminal:
+
+```sh
+omp config set marketplace.autoUpdate auto
+```
+
+OMP tries to refresh catalogs older than 24 hours. To update just Studio now, run these commands and start a new session:
 
 ```sh
 omp plugin marketplace update omp-statusline-studio
 omp plugin upgrade omp-statusline-studio@omp-statusline-studio --scope user
 ```
 
-To restore the original line, press `R` and confirm **before uninstalling**. Otherwise OMP keeps the last layout. Removing the plugin does not erase your personal library.
+To restore your original line, press `R` and confirm **before uninstalling**. Otherwise OMP keeps the last layout.
 
 ```sh
 omp plugin uninstall omp-statusline-studio@omp-statusline-studio --scope user
 omp plugin marketplace remove omp-statusline-studio
 ```
 
-Each [release](https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases) includes a `marketplace.json` pinned to a Git tag and full commit SHA, a `.tgz` archive and `SHA256SUMS`.
-
 </details>
 
-## Development
-
-Use Bun 1.4.4. The SDK and types are development dependencies only. Start a separate profile without loading a second copy of the plugin:
+<details>
+<summary>Development and testing with Bun 1.4.4</summary>
 
 ```sh
 bun install --ignore-scripts --frozen-lockfile
@@ -133,6 +120,10 @@ bun test
 omp --profile studio-dev --no-extensions -e ./index.ts
 ```
 
-[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) with the OMP and Studio versions, OS, terminal dimensions and key sequence. Do not post configuration files, credentials or conversations.
+When reporting a bug, include OMP and Studio versions, OS, terminal dimensions and keystrokes. Leave out configuration files, credentials and conversations.
 
-[MIT license](LICENSE). Native preset definitions adapted from [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT). Russian settings panel: [omp-settings-ru](https://github.com/narimanisakhanov-creator/omp-settings-ru).
+</details>
+
+[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) · [Russian settings for OMP](https://github.com/narimanisakhanov-creator/omp-settings-ru) · [MIT](LICENSE)
+
+Built-in presets are adapted from [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT).
