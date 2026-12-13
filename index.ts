@@ -1,10 +1,11 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
 import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { isDeepStrictEqual as equal } from "node:util";
 import { Editor, type Action } from "./src/editor.ts";
 import { presetExchange } from "./src/exchange.ts";
-import { applyDraft, fields, initialDraft, readLibrary, saveLibrary, validate, type Library, type Snapshot } from "./src/storage.ts";
+import { applyDraft, fields, initialDraft, prepareRecovery, readLibrary, saveLibrary, validate, type Library, type Snapshot } from "./src/storage.ts";
 import type { Lang } from "./src/model.ts";
 import { sessionView, type SessionView } from "./src/session.ts";
 import { checkout } from "./src/checkout.ts";
@@ -35,26 +36,30 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang) {
 	}
 
 	async function write(target: Snapshot, before: Snapshot) {
-		const changes = handles.filter(({ key }) => !equal(target.values[key], before.values[key])
-			|| target.assigned.includes(key) !== before.assigned.includes(key));
+		// An unset key inherits today's default, not the value from an older OMP snapshot.
+		const matches = ({ key, setting }: typeof handles[number]) => target.assigned.includes(key)
+			? setting.provenance(scope) === "global" && equal(setting.get(scope), target.values[key])
+			: setting.provenance(scope) === "default";
+		const changes = handles.filter(handle => !matches(handle));
+		if (!changes.length) return true;
 		for (const { key, setting } of changes) {
 			if (target.assigned.includes(key)) setting.assertWritable(target.values[key]);
 		}
-		const set = (state: Snapshot) => {
-			for (const { key, setting } of changes) {
-				if (state.assigned.includes(key)) setting.set(scope, state.values[key]);
-				else setting.unset(scope);
-			}
+		const set = ({ key, setting }: typeof handles[number], state: Snapshot) => {
+			if (state.assigned.includes(key)) setting.set(scope, state.values[key]);
+			else setting.unset(scope);
 		};
 		try {
-			set(target);
+			for (const handle of changes) set(handle, target);
 			await scope.flush();
 		} catch (error) {
-			set(before);
+			// Flush failed: withdraw our still-pending changes before OMP retries them.
+			for (const handle of changes) if (matches(handle)) set(handle, before);
 			await scope.flush();
 			throw error;
 		}
-		if (!equal(snapshot(), target)) throw new Error("Status line changed during save. Reopen /statusline.");
+		// OMP can skip stale keys. A successful flush supplies no ownership information for rollback.
+		return handles.every(matches);
 	}
 
 	return { snapshot, write };
@@ -63,28 +68,47 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang) {
 export default function statuslineStudio(api: ExtensionAPI) {
 	const agentDir = api.pi.settings.getAgentDir();
 	const file = join(agentDir, "statusline-studio.json");
-	const updateZeros = createZeroWidget(api, () => {
+	function zeroOptions() {
 		try {
 			const library = readLibrary(file);
 			if (!library?.showZeros) return;
 			const current = settingsAdapter(api, library.lang).snapshot();
-			return { layout: initialDraft(current), lang: library.lang };
+			return { layout: initialDraft(current), lang: library.lang, zeroColor: library.zeroColor };
 		} catch (error) {
 			// A damaged file or a project override must not prevent starting OMP.
 			api.logger.warn("Statusline Studio: zero counters unavailable", { error: String(error) });
 		}
-	});
+	}
+	const updateZeros = createZeroWidget(api, zeroOptions);
 	api.registerCommand("statusline", {
-		description: "Statusline Studio · Edit layouts and presets / Настроить строку состояния [ru|en]",
+		description: "Statusline Studio · Edit layouts and presets / Настроить строку состояния [ru|en|recover]",
 		async handler(args, ctx) {
 			if (!ctx.hasUI) throw new Error("/statusline requires interactive OMP");
 			const requested = args.trim().toLowerCase();
-			if (requested !== "" && requested !== "ru" && requested !== "en") {
-				ctx.ui.notify("/statusline [ru|en]", "warning");
+			if (requested !== "" && requested !== "ru" && requested !== "en" && requested !== "recover") {
+				ctx.ui.notify("/statusline [ru|en|recover]", "warning");
 				return;
 			}
 			try {
-				const library = readLibrary(file);
+				if (requested === "recover") {
+					const recovery = prepareRecovery(file);
+					const ru = recovery.library.lang === "ru";
+					const count = recovery.library.presets.length;
+					if (!await ctx.ui.confirm("Statusline Studio", ru
+						? `Восстановить библиотеку из .bak? Пресетов в копии: ${count}. Строка OMP не изменится.`
+						: `Recover library from .bak (${count} presets)? The OMP status line will not change.`)) return;
+					recovery.restore();
+					updateZeros(ctx, zeroOptions());
+					ctx.ui.notify(ru ? "Библиотека восстановлена" : "Preset library recovered", "info");
+					return;
+				}
+				let library: Library | undefined;
+				try { library = readLibrary(file); }
+				catch (error) {
+					if (!existsSync(file + ".bak")) throw error;
+					throw new Error(`${error instanceof Error ? error.message : String(error)} · /statusline recover`);
+				}
+				if (!library && existsSync(file + ".bak")) throw new Error("Missing library / Нет библиотеки · /statusline recover");
 				const lang = requested || library?.lang || (Intl.DateTimeFormat().resolvedOptions().locale.startsWith("ru") ? "ru" : "en");
 				const host = settingsAdapter(api, lang);
 				const before = host.snapshot();
@@ -104,7 +128,7 @@ export default function statuslineStudio(api: ExtensionAPI) {
 						return snapshot;
 					};
 					const editor = new Editor(initialDraft(before), library?.presets ?? [], lang, !!library, {
-						activePreset: library?.activePreset, showZeros: library?.showZeros, session: refresh(), refresh,
+						activePreset: library?.activePreset, showZeros: library?.showZeros, zeroColor: library?.zeroColor, session: refresh(), refresh,
 						exchange: presetExchange(agentDir),
 					});
 					return {
@@ -118,33 +142,40 @@ export default function statuslineStudio(api: ExtensionAPI) {
 					};
 				}, { overlay: true, fullscreen: true });
 				if (!action || action.type === "cancel") return;
-				const ru = (action.type === "apply" ? action.lang : lang) === "ru";
-				if (action.type === "restore" && (!library || !await ctx.ui.confirm("Statusline Studio", ru
-					? "Вернуть строку профиля до первого применения? Сохранённые пресеты останутся."
-					: "Restore the profile’s status line before the first Apply? Saved presets will stay."))) return;
-
-				if (!equal(before, host.snapshot()) || !equal(library, readLibrary(file))) {
+				const ru = action.lang === "ru";
+				if (!equal(before, host.snapshot())) {
 					throw new Error(ru ? "Настройки изменились. Открой /statusline заново." : "Settings changed. Reopen /statusline.");
 				}
 				const restoring = action.type === "restore";
 				const target = restoring ? library!.original : applyDraft(before, action.layout);
 				const next: Library = {
-					version: 1, original: library?.original ?? before,
+					...library, version: 1, original: library?.original ?? before,
 					lang: restoring ? library!.lang : action.lang,
 					presets: restoring ? library!.presets : action.presets,
-					...(!restoring && action.activePreset ? { activePreset: action.activePreset } : {}),
-					...(!restoring && action.showZeros ? { showZeros: true } : {}),
 				};
-				const changed = !equal(library, next);
-				// Preserve the first backup before mutating OMP. Roll metadata back on a failed flush.
-				if (changed) saveLibrary(file, library, next);
+				if (!restoring && action.activePreset) next.activePreset = action.activePreset;
+				else delete next.activePreset;
+				if (!restoring && action.showZeros) next.showZeros = true;
+				else delete next.showZeros;
+				if (!restoring && action.zeroColor) next.zeroColor = action.zeroColor;
+				else delete next.zeroColor;
+				let verified: boolean | undefined;
 				try {
-					await host.write(target, before);
+					await saveLibrary(file, library, next, async () => { verified = await host.write(target, before); });
 				} catch (error) {
-					if (changed) saveLibrary(file, next, library ?? { version: 1, original: before, lang, presets: [] });
-					throw error;
+					if (verified === undefined) throw error;
+					updateZeros(ctx, zeroOptions());
+					const result = verified ? (ru ? "Строка применена" : "Status line applied")
+						: (ru ? "Возможно частичное применение" : "Status line may be partially applied");
+					throw new Error(`${result}. ${error instanceof Error ? error.message : String(error)}`);
 				}
-				updateZeros(ctx, next.showZeros ? { layout: initialDraft(target), lang: next.lang } : undefined);
+				if (!verified) {
+					updateZeros(ctx, zeroOptions());
+					ctx.ui.notify(ru ? "Конфликт настроек. Библиотека сохранена, строка могла примениться частично. Открой /statusline заново."
+						: "Settings conflict. Library saved; status line may be partially applied. Reopen /statusline.", "warning");
+					return;
+				}
+				updateZeros(ctx, next.showZeros ? { layout: initialDraft(target), lang: next.lang, zeroColor: next.zeroColor } : undefined);
 				if (restoring) ctx.ui.notify(ru ? "Исходная строка восстановлена" : "Original status line restored", "info");
 				else {
 					const name = next.activePreset ?? (ru ? "своя раскладка" : "custom layout");

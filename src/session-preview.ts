@@ -235,6 +235,24 @@ function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, f: Stat
 	}
 }
 
+// Only for an enabled slot without a look. A supplied reading always beats a snapshot limitation.
+export function emptySegmentHint(id: Segment, row: Layout, f: StatusFacts, lang: 0 | 1): string {
+	if (id === "git") {
+		const git = row.segmentOptions.git;
+		const allOff = git?.showBranch === false && git.showStaged === false && git.showUnstaged === false && git.showUntracked === false;
+		if (allOff || gitPieces(f).length) return lang ? "Hidden by Git settings" : "Скрыто настройками Git";
+	}
+	if (id === "vim" && f.vim?.display === "none") return lang ? "Hidden by Vim settings" : "Скрыто настройками Vim";
+	if (id === "pr" || id === "usage" || id === "time_spent" || id === "status" || id === "collab" || id === "stream") {
+		return lang ? "Demo only · V" : "Только в демо · V";
+	}
+	if (id === "token_in" || id === "token_out" || id === "token_total" || id === "cache_read" || id === "cache_write"
+		|| id === "subagents" || (id === "token_rate" && f.tokensPerSecond === 0)) {
+		return lang ? "OMP hides zero values" : "OMP скрывает ноль";
+	}
+	return lang ? "No data in snapshot · V Demo" : "Нет данных в снимке · V Демо";
+}
+
 export function segmentLook(id: Segment, row: Layout, f: StatusFacts, symbols: SymbolSet): SegLook | undefined {
 	if (id === "subagents") return; // OMP promotes this to a single right-hand badge.
 	if (id === "path") return directory(f, row.segmentOptions.path);

@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import type { Lang, Layout, Segment } from "./model.ts";
+import type { Library } from "./storage.ts";
 import { readings, type Counters } from "./session.ts";
 
 const labels: Partial<Record<Segment, [keyof Counters, string, string]>> = {
@@ -25,7 +26,7 @@ export function zeroLine(layout: Layout, data: Counters, lang: Lang): string {
 	return parts.join(" · ");
 }
 
-type Options = { layout: Layout; lang: Lang } | undefined;
+type Options = { layout: Layout; lang: Lang; zeroColor?: Library["zeroColor"] } | undefined;
 const widget = "omp-statusline-studio:zeros";
 
 function mainTui(ctx: ExtensionContext): boolean {
@@ -57,9 +58,10 @@ export function createZeroWidget(api: ExtensionAPI, load: () => Options) {
 		}
 		if (!busy) stop(ctx);
 		else if (timer === undefined) timer = ctx.setInterval(() => refresh(ctx), 500);
-		if (text === displayed) return;
-		ctx.ui.setWidget(widget, text ? [ctx.ui.theme.fg("dim", text)] : undefined, { placement: "belowEditor" });
-		displayed = text;
+		const line = text ? ctx.ui.theme.fg(options?.zeroColor ?? "dim", text) : "";
+		if (line === displayed) return;
+		ctx.ui.setWidget(widget, line ? [line] : undefined, { placement: "belowEditor" });
+		displayed = line;
 	}
 
 	function update(ctx: ExtensionContext, next: Options) {

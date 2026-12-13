@@ -1,4 +1,4 @@
-import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as equal } from "node:util";
 import { baseLayout, gauges, segments, separators, validName, type Lang, type Layout, type Preset, type Segment } from "./model.ts";
@@ -26,6 +26,7 @@ export interface Library {
 	original: Snapshot;
 	activePreset?: string;
 	showZeros?: boolean;
+	zeroColor?: "accent" | "success" | "warning";
 }
 
 export function initialDraft({ values }: Snapshot): Layout {
@@ -51,8 +52,9 @@ export function applyDraft(before: Snapshot, layout: Layout): Snapshot {
 }
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+class InvalidData extends Error {}
 function guard(test: unknown): asserts test {
-	if (!test) throw new Error("Invalid Statusline Studio data / Некорректные данные Statusline Studio");
+	if (!test) throw new InvalidData("Invalid Statusline Studio data / Некорректные данные Statusline Studio");
 }
 
 const enumOptions: Record<string, string[]> = {
@@ -91,6 +93,7 @@ function checkLibrary(data: Library) {
 	validate(data.original);
 	guard(data.activePreset === undefined || (typeof data.activePreset === "string" && validName(data.activePreset)));
 	guard(data.showZeros === undefined || typeof data.showZeros === "boolean");
+	guard(data.zeroColor === undefined || data.zeroColor === "accent" || data.zeroColor === "success" || data.zeroColor === "warning");
 	guard(Array.isArray(data.presets) && data.presets.length <= 100);
 	for (const p of data.presets) {
 		guard(record(p) && typeof p.name === "string" && validName(p.name));
@@ -98,29 +101,156 @@ function checkLibrary(data: Library) {
 	}
 }
 
-export function readLibrary(path: string): Library | undefined {
-	if (!existsSync(path)) return;
-	const state: Library = JSON.parse(readFileSync(path, "utf8"));
-	checkLibrary(state);
-	return state;
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+function readBytes(path: string): Buffer | undefined {
+	const stat = lstatSync(path, { throwIfNoEntry: false });
+	if (!stat) return;
+	if (!stat.isFile()) throw new Error("Expected a regular library file / Ожидается обычный файл библиотеки");
+	return readFileSync(path);
 }
 
-/** Compare-and-swap under an exclusive lock; never truncate a damaged or newer file. */
-export function saveLibrary(path: string, previous: Library | undefined, state: Library) {
-	checkLibrary(state);
-	const lock = path + ".lock";
-	const fd = openSync(lock, "wx", 0o600);
-	try {
-		if (!equal(previous, readLibrary(path))) throw new Error("Presets changed. Reopen /statusline. / Открой /statusline заново.");
-		const tmp = path + "." + randomUUID();
-		try {
-			writeFileSync(tmp, JSON.stringify(state, null, 2) + "\n", { mode: 0o600, flag: "wx" });
-			renameSync(tmp, path);
-		} finally {
-			if (existsSync(tmp)) unlinkSync(tmp);
-		}
-	} finally {
-		closeSync(fd);
-		unlinkSync(lock);
+function decode(bytes: Buffer): Library {
+	let data: Library;
+	try { data = JSON.parse(utf8.decode(bytes)); }
+	catch (cause) { throw new InvalidData("Damaged library / Библиотека повреждена", { cause }); }
+	if (record(data) && Object.hasOwn(data, "version") && data.version !== 1) {
+		throw new Error("Unsupported library version / Неподдерживаемая версия библиотеки");
 	}
+	checkLibrary(data);
+	return data;
+}
+
+function decodeBackup(bytes: Buffer): Library {
+	try { return decode(bytes); }
+	catch (cause) {
+		throw new Error("Invalid or unsupported .bak. Move it to a safe place before saving. / Повреждённая или неподдерживаемая .bak. Перед сохранением перенесите её в безопасное место.", { cause });
+	}
+}
+
+export function readLibrary(path: string): Library | undefined {
+	const bytes = readBytes(path);
+	return bytes && decode(bytes);
+}
+
+function lockLibrary(path: string) {
+	const lock = path + ".lock";
+	let fd: number;
+	try { fd = openSync(lock, "wx", 0o600); }
+	catch (cause) {
+		if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
+		throw new Error("Library is locked. Retry later. / Библиотека занята. Повторите позже.", { cause });
+	}
+	return () => {
+		try { closeSync(fd); } finally { unlinkSync(lock); }
+	};
+}
+
+function atomicWrite(path: string, bytes: Buffer) {
+	const tmp = path + "." + randomUUID();
+	const fd = openSync(tmp, "wx", 0o600);
+	try {
+		try { writeFileSync(fd, bytes); } finally { closeSync(fd); }
+		renameSync(tmp, path);
+	} catch (error) {
+		unlinkSync(tmp);
+		throw error;
+	}
+}
+
+function conflict(): never {
+	throw new Error("Library or backup changed. Reopen /statusline. / Библиотека или копия изменилась. Откройте /statusline заново.");
+}
+
+function unchanged(path: string, expected: Buffer | undefined) {
+	const actual = readBytes(path);
+	if (expected ? !actual?.equals(expected) : actual !== undefined) conflict();
+}
+
+/** Only undo our own writes, never a concurrent external edit. */
+function replace(path: string, before: Buffer | undefined, next: Buffer) {
+	if (before?.equals(next)) return;
+	atomicWrite(path, next);
+	return () => {
+		unchanged(path, next);
+		if (before) atomicWrite(path, before);
+		else unlinkSync(path);
+	};
+}
+
+/** Keep the original snapshot on disk and the lock held until OMP finishes flushing. */
+export async function saveLibrary(path: string, previous: Library | undefined, state: Library, write?: () => Promise<void>): Promise<void> {
+	checkLibrary(state);
+	const unlock = lockLibrary(path);
+	try {
+		const current = readBytes(path);
+		if (!equal(previous, current && decode(current))) conflict();
+		const backup = readBytes(path + ".bak");
+		if (backup) {
+			decodeBackup(backup);
+			if (!current) throw new Error("Missing library. Run /statusline recover. / Библиотека отсутствует. Выполните /statusline recover.");
+		}
+		const next = current && equal(previous, state) ? current : Buffer.from(JSON.stringify(state, null, 2) + "\n");
+		const nextBackup = backup && current?.equals(next) ? backup : current ?? next;
+		const undoBackup = replace(path + ".bak", backup, nextBackup);
+		let undoFile: (() => void) | undefined;
+		try {
+			undoFile = replace(path, current, next);
+			if (write) await write();
+		} catch (error) {
+			try {
+				undoFile?.();
+				undoBackup?.();
+			} catch (rollback) {
+				throw new AggregateError([error, rollback], "Save failed; rollback incomplete. Check the library and .bak. / Ошибка сохранения, откат неполный. Проверьте библиотеку и .bak.");
+			}
+			throw error;
+		}
+		if (write) {
+			unchanged(path, next);
+			unchanged(path + ".bak", nextBackup);
+		}
+	} finally { unlock(); }
+}
+
+/** Preview only. Confirmation is bound to the exact bytes of both files. */
+export function prepareRecovery(path: string): { library: Library; restore: () => void } {
+	const backup = readBytes(path + ".bak");
+	if (!backup) throw new Error("No .bak backup found / Резервная копия .bak не найдена");
+	const library = decodeBackup(backup);
+	const current = readBytes(path);
+	let damaged = false;
+	if (current) {
+		try { decode(current); }
+		catch (error) {
+			if (!(error instanceof InvalidData)) throw error;
+			damaged = true;
+		}
+	}
+	return {
+		library,
+		restore() {
+			const unlock = lockLibrary(path);
+			try {
+				unchanged(path, current);
+				unchanged(path + ".bak", backup);
+				if (!current || damaged) {
+					if (current) atomicWrite(path + ".corrupt-" + randomUUID(), current);
+					atomicWrite(path, backup);
+					return;
+				}
+				if (current.equals(backup)) return;
+				// Stage both generations before the swap; even persistent disk errors leave the old bytes on disk.
+				const previous = path + ".recovery-" + randomUUID();
+				atomicWrite(previous, current);
+				try {
+					atomicWrite(path, backup);
+					unchanged(path + ".bak", backup);
+					renameSync(previous, path + ".bak");
+				} catch (cause) {
+					throw new Error(`Recovery interrupted. Previous library / Прежняя библиотека: ${previous}`, { cause });
+				}
+			} finally { unlock(); }
+		},
+	};
 }

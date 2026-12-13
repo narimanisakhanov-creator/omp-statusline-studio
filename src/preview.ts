@@ -1,12 +1,14 @@
 import { createRoot, UiNode } from "@oh-my-pi/pi-tui";
-import { paintNode, rolePainterRegistrations, staticEnvironment } from "@oh-my-pi/pi-tui/term/paint";
+import { paintNode, rolePainterRegistrations, staticEnvironment, type PaintContext } from "@oh-my-pi/pi-tui/term/paint";
+import { fitStatus } from "@oh-my-pi/pi-tui/term/painters/status";
 import { currentTheme } from "@oh-my-pi/pi-tui/theme/runtime";
 import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
+import { formatNumber } from "@oh-my-pi/pi-utils";
 import type { StatusBarLook, StatusTopLook } from "@oh-my-pi/pi-coding-agent/ui/status/status-line";
 import type { SegLook } from "@oh-my-pi/pi-coding-agent/ui/status/look";
 import type { Layout, Segment } from "./model.ts";
 import type { SessionView } from "./session.ts";
-import { segmentLook } from "./session-preview.ts";
+import { emptySegmentHint, segmentLook } from "./session-preview.ts";
 
 // Deliberately detached: V must not disclose a title, path, branch or usage from the open session.
 export const demo: SessionView = {
@@ -60,7 +62,7 @@ function nodes(layout: Layout, view: SessionView) {
 	const left = collect(layout.leftSegments), right = collect(layout.rightSegments);
 	const agents = facts === demo.facts && (layout.leftSegments.includes("subagents") || layout.rightSegments.includes("subagents")) ? 2 : facts.subagents;
 	const count = right.length + Number(agents > 0) + Number(facts.jobs > 0);
-	const out: UiNode[] = [];
+	const out: UiNode<"seg">[] = [];
 	function add(key: string, side: "left" | "right", priority: number, term: SegLook, elastic = false) {
 		out.push(new UiNode("seg", { role: `omp.status.${key}`, side, priority, term, min: elastic ? { w: "8ch" } : undefined }, key));
 	}
@@ -78,13 +80,97 @@ function nodes(layout: Layout, view: SessionView) {
 	return out;
 }
 
-export function preview(layout: Layout, columns: number, view: SessionView): string[] {
-	if (columns <= 0) return [];
-	const { facts, shape, theme } = view;
+function frame(shape: string, columns: number) {
 	const box = shape === "box";
 	const split = shape === "claude" || shape === "rule";
-	const attachment = box ? "top-border" : shape === "band" ? "top-band" : split ? "top-rule-chip" : undefined;
-	const width = box ? columns - 6 : columns;
+	const attachment: StatusTopLook["attachment"] | undefined = box ? "top-border" : shape === "band" ? "top-band" : split ? "top-rule-chip" : undefined;
+	return { box, split, attachment, width: box ? columns - 6 : columns };
+}
+
+// omp.exe exposes pi-tui's fitStatus, but not the coding agent's private top-bar options.
+// Mirror only its cell budgets. The actual painters still measure, shrink and drop each node.
+function separatorWidth(style: Layout["separator"], { symbols }: SessionView["theme"], filled: boolean): number {
+	const glyph = (name: string) => symbols.symbol(`sep.${name}`);
+	if (style === "none") return filled ? visibleWidth(glyph("space")) : 0;
+	if (style === "powerline" || style === "powerline-thin") {
+		if (!filled) return visibleWidth(glyph("dot").trim() || "·");
+		return visibleWidth(glyph(style === "powerline" ? "powerlineLeft" : "powerlineThinLeft"));
+	}
+	if (style === "ascii") return filled ? visibleWidth(glyph("asciiLeft"))
+		: Math.max(visibleWidth(glyph("asciiLeft").trim()), visibleWidth(glyph("asciiRight").trim()));
+	return visibleWidth(filled && style === "block" ? glyph(style) : glyph(style).trim());
+}
+
+function gaugeCells({ percent, window, compactions }: StatusTopLook["context"]) {
+	const pct = percent === null ? "" : `${percent > 0 && percent < 1 ? percent.toFixed(1) : Math.round(percent)}%`;
+	return (pct ? pct.length + 2 : 0) + formatNumber(window).length + (compactions ? ` ×${compactions}`.length : 0) + 2;
+}
+
+const contextNode = (node: UiNode) => node.key() === "context_pct" || node.key() === "context_total";
+
+/** The enabled slot in left + right order, not the first matching ID or painted text. */
+export function visibilityHint(layout: Layout, position: number, columns: number, view: SessionView, lang: 0 | 1): string | undefined {
+	const at = (i: number) => i < layout.leftSegments.length ? layout.leftSegments[i] : layout.rightSegments[i - layout.leftSegments.length];
+	const id = at(position);
+	if (!id) return;
+	const { facts, shape, theme } = view;
+	const { width, box, split } = frame(shape, columns);
+	const band = shape === "band";
+	const filled = band || box;
+	const space = lang ? "Not enough space" : "Не хватает места";
+	return createRoot(dispose => {
+		try {
+			let segs = nodes(layout, view);
+			// Every copy shares its data/options; only fit can drop one copy without dropping the others.
+			let copy = 0;
+			for (let i = 0; i < position; i++) if (at(i) === id) copy++;
+			const selected = id === "subagents" ? segs.find(node => node.key() === "subagent-badge")
+				: segs.find(node => node.key() === id && copy-- === 0);
+			if (!selected) return emptySegmentHint(id, layout, facts, lang);
+			if (band && id === "session_name") return lang ? "Band hides the session title" : "В режиме band название скрыто";
+			if (width <= 0) return space;
+			if (band) segs = segs.filter(node => node.key() !== "session_name");
+			const embedded = filled && layout.contextLine === "embedded" && facts.context.window > 0 && segs.some(contextNode)
+				&& segs.some(node => !contextNode(node) && node.key() !== "subagent-badge" && node.key() !== "jobs");
+			if (embedded && contextNode(selected)) return lang ? "Hidden by embedded gauge" : "Скрыто встроенной шкалой";
+			if (embedded) segs = segs.filter(node => !contextNode(node));
+			const gap = embedded ? gaugeCells(facts.context) : 0;
+			const caps = filled && !layout.transparent && (layout.separator === "powerline" || layout.separator === "powerline-thin");
+			const cap = caps ? visibleWidth(theme.symbols.symbol("sep.powerlineLeft")) : 0;
+			const side = selected.props().side;
+			const env = staticEnvironment(theme, { now: facts.now });
+			const cx: PaintContext = {
+				width, height: undefined, theme, now: env.clock, images: env.images,
+				paint: (node, w, h) => paintNode(env, node, w, h), focused: node => env.focus() === node, hovered: () => undefined,
+				reduceMotion: env.reduceMotion(), spinnerInterval: env.spinnerInterval(), hyperlinks: env.hyperlinks(), textSizing: false,
+			};
+			const fit = fitStatus(cx, segs, {
+				groups: split ? side : "both",
+				separatorWidth: separatorWidth(layout.separator, theme, filled),
+				groupExtra: caps ? {
+					left: cap + (band ? visibleWidth(theme.symbols.symbol("sep.powerlineCapLeft")) : 0),
+					right: visibleWidth(theme.symbols.symbol("sep.powerlineRight")),
+				} : undefined,
+				minGap: gap ? ({ segs, leftWidth, rightWidth }) => segs === 1 && leftWidth + rightWidth + gap > width ? 1 : gap : undefined,
+			});
+			const group = side === "right" ? fit.right : fit.left;
+			const slot = group.find(item => item.node === selected);
+			if (!slot) return cx.paint(selected, width).rows.length ? space : lang ? "No data to display" : "Нет данных для показа";
+			// A rule leaves two edge cells. A filled bar always draws at least one gauge cell,
+			// even alongside a single full-width group. Account for the final clip and ellipsis.
+			if (slot === group.at(-1)) {
+				if (split && side === "right" && slot.width <= fit.rightWidth - (width - 2)) return space;
+				if (filled && fit.rightWidth === width && slot.width <= (box ? 2 : 1)) return space;
+				if (box && fit.leftWidth === width && slot.width + cap <= 1) return space;
+			}
+			if (id === "subagents" && copy > 0) return lang ? "One badge for all copies" : "Один значок на все копии";
+		} finally { dispose(); }
+	});
+}
+
+export function preview(layout: Layout, columns: number, view: SessionView): string[] {
+	const { facts, shape, theme } = view;
+	const { width, box, split, attachment } = frame(shape, columns);
 	if (width <= 0) return [];
 	const roles = rolePainterRegistrations();
 	if (!roles.has("seg|omp.status.*") || !roles.has("status|omp.status") || (attachment && !roles.has("status|omp.status.top"))) {

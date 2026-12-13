@@ -1,0 +1,101 @@
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Confirm package.json version (X.Y.Z, no v)'
+        type: string
+        required: true
+      publish:
+        description: 'Create a new tag and publish a GitHub Release'
+        type: boolean
+        default: false
+      resume_tag:
+        description: 'Resume only if a previous attempt left the exact tested tag and no release'
+        type: boolean
+        default: false
+      notes_ru:
+        description: 'Описание на русском (обязательно для публикации)'
+        type: string
+      notes_en:
+        description: 'English release notes (required for publication)'
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'narimanisakhanov-creator/omp-statusline-studio'
+    uses: ./.github/workflows/test.yml
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - name: Pack the tested commit
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bun --no-install scripts/release.ts "$VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/release"
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'narimanisakhanov-creator/omp-statusline-studio'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+      - name: Check downloads and prepare bilingual notes
+        shell: bash
+        env:
+          NOTES_RU: ${{ inputs.notes_ru }}
+          NOTES_EN: ${{ inputs.notes_en }}
+        run: |
+          [[ "$NOTES_RU" =~ [^[:space:]] && "$NOTES_EN" =~ [^[:space:]] ]] || { echo 'Both release notes are required'; exit 1; }
+          printf '## Русский\n\n%s\n\n## English\n\n%s\n' "$NOTES_RU" "$NOTES_EN" > "$RUNNER_TEMP/notes.md"
+          sha256sum --strict --check SHA256SUMS
+          jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" --arg repo "$GITHUB_REPOSITORY" '
+            .plugins[0] | .version == $version and .source.sha == $sha and .source.repo == $repo and .source.ref == ("v" + $version)
+          ' marketplace.json
+          test -s "omp-statusline-studio-$VERSION.tgz"
+      - name: Reserve a new tag and publish without replacing existing assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESUME_TAG: ${{ inputs.resume_tag }}
+        run: |
+          tag="v$VERSION"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api --paginate --slurp "$api/releases?per_page=100" | jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
+          test "$(gh api "$api/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          if [[ "$RESUME_TAG" == true ]]; then
+            gh api "$api/git/ref/tags/$tag" | jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha'
+          else
+            # Create only; never move an existing ref.
+            gh api --method POST "$api/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          gh release create "$tag" --verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" \
+            marketplace.json "omp-statusline-studio-$VERSION.tgz" SHA256SUMS

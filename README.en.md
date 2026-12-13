@@ -55,6 +55,10 @@ Use `↑` `↓` to preview a preset and `Space` to load it into the draft. `Ente
 
 ![Moving the counter, naming Dev and reopening Studio to see it marked Active](assets/dev-en.gif)
 
+## Compare with your current line
+
+Press `B` for **Before / After**. The first line is your profile when you opened Studio; the second is your draft. Both use the same snapshot. To compare a preset from the list, load it with `Space` first. Use `←` `→` to cycle through the actual width and narrower sizes (50, 80, 120 columns when available). Scroll changes with `↑` `↓`. `V` and `F5` work as in the editor. `Esc` or `B` returns to your edit. `Enter` never applies the draft from this screen.
+
 ## Edit a segment
 
 In **Segments**, select a field with `↑` `↓`. The map under the preview shows the left and right groups in order. Brackets mark the selection on the map without changing the actual preview. The list includes fields even when OMP hides them.
@@ -105,7 +109,9 @@ Each file contains the format version, name and layout of one preset, with no se
 
 OMP calls a user-defined layout `custom`. Studio shows its name, such as **Dev**. **Active** marks the applied layout, while `›` marks the preview. Check for project settings that override your profile.
 
-OMP may hide fields in narrow windows. For longer names, open **Segments → Model → E** and check **Model width** and **Model display**. Enable **Style → Zero counters** to show zeros in a separate row below the prompt.
+Select a hidden field in **Segments**. The hint distinguishes limited space from missing data, Git settings and values moved into the gauge. For longer names, open **Segments → Model → E** and check **Model width** and **Model display**.
+
+**Style → Zero counters** adds a separate row below the prompt. **Zero colour** selects a theme colour for this row. It is a profile preference, not part of exported presets. OMP 19.6.0 does not expose arbitrary colours for individual native fields. Resizing the terminal or changing directories never rewrites your profile.
 
 </details>
 
@@ -114,7 +120,9 @@ OMP may hide fields in narrow windows. For longer names, open **Segments → Mod
 
 Studio changes only `statusLine.*` in OMP. The directory shown by `omp config path` contains `statusline-studio.json` with your presets, active name, language, zero-counter preference and original line from before the first apply. No telemetry or model calls.
 
-Press `R` and confirm to restore the original line and turn off the extra row. Saved presets stay in your library. Unsaved drafts are discarded.
+**Restore your line:** press `R`, then `Space` to restore the line from before your first Apply and turn off the extra row. Saved presets stay in your library. Unsaved drafts are discarded. `Esc` at the confirmation returns to your draft with undo history intact.
+
+**Recover your library:** the first save creates `statusline-studio.json.bak`. Later saves retain one previous library version; applying without changes keeps that backup. Run `/statusline recover` and confirm. This recovers the library and extra row preferences, not OMP's `statusLine.*`. A valid current library becomes the new `.bak`. Damaged bytes are kept separately in `.corrupt-…`. You can also recover a missing file. Studio will not overwrite a newer library format.
 
 </details>
 
@@ -134,7 +142,7 @@ omp plugin marketplace update omp-statusline-studio
 omp plugin upgrade omp-statusline-studio@omp-statusline-studio --scope user
 ```
 
-To restore your original line, press `R` and confirm **before uninstalling**. Otherwise OMP keeps the last layout.
+To restore your original line, press `R` and confirm with `Space` **before uninstalling**. Otherwise OMP keeps the last layout.
 
 ```sh
 omp plugin uninstall omp-statusline-studio@omp-statusline-studio --scope user

@@ -581,8 +581,98 @@ test("restore is gated and never carries staged library or language changes", ()
 	keys(unavailable, "R");
 	expect(unavailable.input(esc)).toEqual({ type: "cancel" });
 	const available = new Editor(layout(), [], "en", true);
-	keys(available, "s", "r", "\r", "l");
-	expect(available.input("к")).toEqual({ type: "restore" });
+	keys(available, "s", ..."Dev", "\r", "l", "к", "\r");
+	expect(screen(available, 50, 12)).toContain("Вернуть исходную строку?");
+	keys(available, esc);
+	expect(apply(available).activePreset).toBe("Dev");
+	keys(available, "z");
+	expect(apply(available).presets).toEqual([]);
+	keys(available, "y", "r");
+	expect(available.input(" ")).toEqual({ type: "restore", lang: "ru" });
+});
+
+test("moving between equal neighbours does not consume redo", () => {
+	const editor = new Editor({ ...layout(), leftSegments: ["model", "model"], rightSegments: [] }, [], "en", false);
+	keys(editor, "\t", right, "z", "+");
+	expect(screen(editor, 50, 12)).toMatch(/› Model[^\n]*Left 2\/2/);
+	keys(editor, "y");
+	expect(apply(editor).layout.rightSegments).toEqual(["model"]);
+});
+
+test("a low rule composer leaves room for focus, load and apply in both locales", () => {
+	for (const lang of ["ru", "en"] as const) {
+		const editor = new Editor(layout(), [], lang, true, { session: { ...demo, shape: "rule" } });
+		keys(editor, "v", "\x1b[H", down, " ", "\x1b[A");
+		for (const rows of [9, 10, 11, 12, 13, 15]) {
+			const view = screen(editor, 50, rows);
+			for (const text of ["› Orbit", "Space", "Enter", "Esc"]) expect(view).toContain(text);
+		}
+	}
+});
+
+test("comparison always uses the opening layout, not the selection or a newly saved source", () => {
+	const before = layout();
+	const editor = new Editor(before, [personal()], "ru", true);
+	keys(editor, end, " ", "s", ..."Dev", "\r", "\x1b[H", "и", "\r", "r", " ");
+	const view = screen(editor, 120, 25);
+	expect(view).toContain("До");
+	expect(view).toContain("После");
+	expect(view).toContain(plain(preview(before, 120, demo)[0]!).trim());
+	expect(view).toContain(plain(preview(personal().layout, 120, demo)[0]!).trim());
+	keys(editor, right, "l");
+	expect(screen(editor, 120, 25)).toContain("50 / 120");
+	expect(screen(editor, 50, 12)).toContain("Before");
+	keys(editor, esc);
+	expect(apply(editor).activePreset).toBe("Dev");
+	keys(editor, "z");
+	expect(apply(editor).activePreset).toBe("My night");
+});
+
+test("comparison shares refreshed facts, conceals the live model in demo and returns to the inspector", () => {
+	const snapshot = (name: string) => ({ ...demo, facts: { ...demo.facts, model: { ...demo.facts.model!, name } } });
+	const editor = new Editor(layout(), [], "en", false, { session: snapshot("Private"), refresh: () => snapshot("Updated") });
+	keys(editor, "\t", "e", down, right, "b", "\x1b[15~");
+	expect(screen(editor, 110, 18).match(/Updated/g)).toHaveLength(2);
+	keys(editor, "v");
+	const view = screen(editor, 110, 18);
+	expect(view).not.toContain("Updated");
+	expect(view).toContain("demo/Nova Pro");
+	keys(editor, "b");
+	expect(screen(editor, 50, 12)).toContain("› Provider");
+	keys(editor, esc);
+	expect(apply(editor).layout).toEqual(layout());
+});
+
+test("an enabled PR explains its absence on both sides of the inspector breakpoint", () => {
+	const current: Layout = { ...layout(), leftSegments: ["pr"], rightSegments: [] };
+	const session = { ...demo, facts: { ...demo.facts, git: undefined } };
+	const editor = new Editor(current, [], "en", false, { session });
+	keys(editor, "\t");
+	for (const columns of [50, 77, 78, 120]) expect(screen(editor, columns, 15)).toContain("Demo only");
+	keys(editor, "l");
+	expect(screen(editor, 50, 12)).toContain("Только в демо");
+	keys(editor, "v");
+	const shown = screen(editor, 50, 12);
+	expect(shown).not.toContain("Только в демо");
+	expect(shown).toContain("#42");
+	expect(apply(editor).layout).toEqual(current);
+});
+
+test("the zero row uses the selected theme colour without altering the exported layout or undo history", () => {
+	const current: Layout = { ...layout(), leftSegments: ["token_in"], rightSegments: [] };
+	const session = { ...demo, facts: { ...demo.facts, usage: { ...demo.facts.usage, input: 0 } } };
+	const editor = new Editor(current, [{ name: "Dev", layout: current }], "en", true, { session });
+	keys(editor, backTab, end, " ", "\x1b[A", right);
+	expect(editor.render(100, 25).join("\n")).toContain(session.theme.fg("accent", "in 0"));
+	expect(apply(editor).activePreset).toBe("Dev");
+	expect(apply(editor).layout).toEqual(current);
+	keys(editor, "z");
+	expect(apply(editor).zeroColor).toBeUndefined();
+	keys(editor, "y");
+	const result = apply(editor);
+	expect(result.zeroColor).toBe("accent");
+	const reopened = new Editor(current, result.presets, "en", true, { ...result, session });
+	expect(reopened.render(90, 20).join("\n")).toContain(session.theme.fg("accent", "in 0"));
 });
 
 test("a delayed checkout updates both cached bars without losing the selection or changing the draft", () => {

@@ -1,5 +1,12 @@
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      omp_version:
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -15,6 +22,15 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.4
-      - run: bun install --ignore-scripts --frozen-lockfile
+      - if: ${{ !inputs.omp_version }}
+        run: bun install --ignore-scripts --frozen-lockfile
+      - name: Install candidate in a disposable copy
+        if: inputs.omp_version
+        id: candidate
+        env:
+          OMP_VERSION: ${{ inputs.omp_version }}
+        run: bun --no-install scripts/compatibility.ts
       - run: bun run typecheck
+        working-directory: ${{ steps.candidate.outputs.directory || '.' }}
       - run: bun test
+        working-directory: ${{ steps.candidate.outputs.directory || '.' }}

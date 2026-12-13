@@ -6,7 +6,8 @@ import { paintNode, staticEnvironment } from "@oh-my-pi/pi-tui/term/paint";
 import { currentTheme } from "@oh-my-pi/pi-tui/theme/runtime";
 import { loadThemeSync } from "@oh-my-pi/pi-tui/theme/loader";
 import { baseLayout, gauges, separators, type Layout, type Segment } from "../src/model.ts";
-import { preview } from "../src/preview.ts";
+import { preview, visibilityHint } from "../src/preview.ts";
+import { segmentPanel } from "../src/segment-panel.ts";
 import type { SessionView } from "../src/session.ts";
 
 // The dev SDK ships the TSX source, but its package wildcard resolves .ts only.
@@ -109,6 +110,79 @@ test("unavailable readings never borrow sample data; cache hits use only the cur
 	compare(row, data, 120);
 	usage.agentCache.cacheRead = 0;
 	expect(preview(row, 120, data)).toEqual([]);
+});
+
+test("snapshot hints distinguish unavailable, demo-only and zero readings without filling the preview", () => {
+	const row = layout("mode", "pr", "usage", "status", "time_spent", "collab", "stream", "token_total", "subagents", "token_rate");
+	expect(visibilityHint(row, 0, 90, view, 0)).toBe("Нет данных в снимке · V Демо");
+	for (const position of [1, 2, 3, 4, 5, 6]) expect(visibilityHint(row, position, 90, view, 1)).toBe("Demo only · V");
+	for (const position of [7, 8]) expect(visibilityHint(row, position, 90, view, 0)).toBe("OMP скрывает ноль");
+	expect(visibilityHint(row, 9, 90, view, 1)).toBe("No data in snapshot · V Demo");
+	const data = { ...view, facts: { ...idle, tokensPerSecond: 0, hooks: ["lint"], subagents: 2 } };
+	expect(visibilityHint(row, 9, 90, data, 1)).toBe("OMP hides zero values");
+	expect(visibilityHint(row, 3, 90, data, 1)).toBeUndefined();
+	expect(visibilityHint(row, 8, 90, data, 1)).toBeUndefined();
+	expect(preview(row, 90, view)).toEqual([]);
+});
+
+test("disabled Git details hide a real branch, not an unavailable checkout; Vim may still show a pending command", () => {
+	const row = layout("git", "vim");
+	row.segmentOptions.git = { showBranch: false };
+	expect(visibilityHint(row, 0, 90, view, 1)).toBe("No data in snapshot · V Demo");
+	const facts: StatusFacts = { ...idle, git: { branch: "main", status: null, pr: null },
+		vim: { display: "none", mode: "normal", pending: "", selectedLines: 0 } };
+	const visibility = visibilityHint(row, 0, 90, { ...view, facts }, 0);
+	expect(visibility).toBe("Скрыто настройками Git");
+	expect(visibilityHint(row, 1, 90, { ...view, facts }, 1)).toBe("Hidden by Vim settings");
+	expect(visibilityHint(row, 1, 90, { ...view, facts: { ...facts, vim: { ...facts.vim!, pending: "d" } } }, 1)).toBeUndefined();
+	const lines = segmentPanel({ draft: row, position: 0, order: row.leftSegments.map(id => ({ id })), columns: 76,
+		rows: 3, lang: 0, editing: undefined, shared: false, sample: undefined, visibility });
+	const text = Bun.stripANSI(lines.join("\n"));
+	expect(text).toContain("Скрыто настройками Git");
+	expect(text).not.toContain("Нет данных");
+});
+
+test("a missing slot and identical values on opposite sides never shift the selected occurrence", () => {
+	const row = layout("mode", "cost", "cost");
+	row.rightSegments = ["cost"];
+	const facts = { ...idle, usage: { ...idle.usage, cost: 0.84 } };
+	const data = { shape: "borderless", facts, theme: loadThemeSync("dark", { symbolPreset: "ascii" }) };
+	for (const [columns, kept, text] of [[14, 1, " $0.84 "], [15, 2, " $0.84 | $0.84 "], [23, 3, " $0.84 | $0.84   $0.84 "]] as const) {
+		for (const position of [1, 2, 3]) {
+			expect(visibilityHint(row, position, columns, data, 0)).toBe(position <= kept ? undefined : "Не хватает места");
+		}
+		expect(Bun.stripANSI(preview(row, columns, data)[0]!)).toBe(text);
+	}
+});
+
+test("fitting honors powerline caps, the box frame, elastic titles and split bars", () => {
+	const row = layout("cost");
+	row.separator = "powerline";
+	const data = { ...view, theme: loadThemeSync("dark", { symbolPreset: "nerd" }), facts: { ...idle, usage: { ...idle.usage, cost: 0.84 } } };
+	for (const [shape, min] of [["band", 9], ["box", 14], ["rule", 7], ["borderless", 7]] as const) {
+		for (const columns of [min - 1, min]) {
+			const source = { ...data, shape };
+			expect(visibilityHint(row, 0, columns, source, 1), shape).toBe(columns < min ? "Not enough space" : undefined);
+			expect(Bun.stripANSI(preview(row, columns, source).join("")).includes("$0.84")).toBe(columns === min);
+		}
+	}
+	row.transparent = true;
+	expect(visibilityHint(row, 0, 7, data, 1)).toBeUndefined();
+	row.rightSegments = ["session_name"];
+	const split = { ...data, shape: "rule", facts: { ...data.facts, sessionName: "A long session title" } };
+	expect(visibilityHint(row, 1, 9, split, 1)).toBe("Not enough space");
+	expect(visibilityHint(row, 1, 10, split, 1)).toBeUndefined();
+	expect(visibilityHint(row, 0, 10, split, 1)).toBeUndefined();
+});
+
+test("a short right-hand title lost to the rule's final clip is not reported as visible", () => {
+	const row = layout();
+	row.rightSegments = ["session_name"];
+	const data = { ...view, shape: "rule", facts: { ...idle, sessionName: "X" } };
+	expect(Bun.stripANSI(preview(row, 4, data)[0]!)).not.toContain("X");
+	expect(visibilityHint(row, 0, 4, data, 1)).toBe("Not enough space");
+	expect(Bun.stripANSI(preview(row, 5, data)[0]!)).toContain("X");
+	expect(visibilityHint(row, 0, 5, data, 1)).toBeUndefined();
 });
 
 test("a missing cache window falls back to native totals; an explicit empty one never does", () => {

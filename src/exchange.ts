@@ -25,7 +25,7 @@ function check(ok: unknown): asserts ok {
 }
 
 function checkedPreset(name: unknown, layout: unknown): Preset {
-	check(typeof name === "string" && validName(name) && !/\p{Cs}/u.test(name));
+	check(typeof name === "string" && validName(name));
 	assertLayout(layout);
 	check(!Object.hasOwn(layout, "preset"));
 	for (const side of [layout.leftSegments, layout.rightSegments]) {

@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import "@oh-my-pi/pi-coding-agent/ui/styles/status/top";
 import { baseLayout, gauges, segments, separators, type Layout, type Segment } from "../src/model.ts";
 import { builtins } from "../src/presets.ts";
-import { demo, preview } from "../src/preview.ts";
+import { demo, preview, previewSegment, visibilityHint } from "../src/preview.ts";
+import { inspectorWidth, segmentPanel } from "../src/segment-panel.ts";
 
 function sample(...leftSegments: Segment[]): Layout {
 	return { ...baseLayout(), leftSegments, rightSegments: [], contextLine: "off", showHookStatus: false };
@@ -80,4 +81,53 @@ test("hiding every git detail leaves exactly the same row as removing Git", () =
 	row.separator = "pipe";
 	row.segmentOptions.git = { showBranch: false, showStaged: false, showUnstaged: false, showUntracked: false };
 	expect(plain(row)).toBe(plain(sample("cost")));
+	expect(visibilityHint(row, 0, 96, demo, 1)).toBe("Hidden by Git settings");
+	expect(visibilityHint(row, 1, 96, demo, 1)).toBeUndefined();
+});
+
+test("only a band or box with a non-badge neighbour folds context fields into the embedded gauge", () => {
+	const row = sample("context_pct", "context_total", "session_name", "subagents");
+	row.contextLine = "embedded";
+	expect(visibilityHint(row, 0, 96, demo, 0)).toBeUndefined();
+	expect(visibilityHint(row, 2, 96, demo, 1)).toBe("Band hides the session title");
+	expect(visibilityHint(row, 3, 96, demo, 1)).toBeUndefined();
+	row.rightSegments = ["cost", "context_pct", "subagents"];
+	for (const shape of ["band", "box", "claude", "rule", "borderless"]) {
+		const view = { ...demo, shape };
+		const folded = shape === "band" || shape === "box";
+		for (const pos of [0, 1, 5]) {
+			expect(visibilityHint(row, pos, 120, view, 0), shape).toBe(folded ? "Скрыто встроенной шкалой" : undefined);
+		}
+		expect(visibilityHint(row, 6, 120, view, 1)).toBe("One badge for all copies");
+		expect(visibilityHint(row, 7, 120, view, 1)).toBeUndefined();
+	}
+	row.contextLine = "annotated";
+	expect(visibilityHint(row, 0, 120, demo, 0)).toBeUndefined();
+});
+
+test("the gauge reserves its label cells before a neighbouring copy can be kept", () => {
+	const row = sample("cost", "cost", "context_pct");
+	row.separator = "pipe";
+	row.contextLine = "embedded";
+	expect(plain(row, 25).match(/\$0\.84/g)).toHaveLength(1);
+	expect(visibilityHint(row, 1, 25, demo, 1)).toBe("Not enough space");
+	expect(plain(row, 26).match(/\$0\.84/g)).toHaveLength(2);
+	expect(visibilityHint(row, 1, 26, demo, 1)).toBeUndefined();
+});
+
+test("an inspector keeps the selected setting, shared-copy warning and example alongside a width hint", () => {
+	const row = sample(...Array<Segment>(10).fill("model"));
+	const order = row.leftSegments.map(id => ({ id }));
+	for (const columns of [48, 76]) {
+		const visibility = visibilityHint(row, 9, columns + 2, demo, 1);
+		const lines = segmentPanel({ draft: row, order, position: 9, lang: 1, columns, rows: 4, editing: 4, shared: true,
+			sample: previewSegment("model", row, inspectorWidth(columns), demo), visibility });
+		const text = Bun.stripANSI(lines.join("\n"));
+		expect(text).toContain("› Compact thinking");
+		expect(text).toContain("Shared by all copies");
+		expect(text).toContain("Nova Pro");
+		expect(text).toContain("Not enough space");
+		expect(lines.length).toBeLessThanOrEqual(4);
+		for (const line of lines) expect(Bun.stringWidth(line)).toBeLessThanOrEqual(columns);
+	}
 });

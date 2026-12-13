@@ -12,7 +12,7 @@
 
 ## Какие данные стоит защитить
 
-При применении пресета Studio меняет настройки `statusLine.*` в текущем профиле OMP. Файл `statusline-studio.json` хранит личные пресеты и исходную раскладку. Не прикладывай его к публичному отчёту.
+При применении пресета Studio меняет настройки `statusLine.*` в текущем профиле OMP. Файл `statusline-studio.json` хранит личные пресеты и исходную раскладку. Не прикладывай его и копии `.bak`, `.corrupt-…`, `.recovery-…` к публичному отчёту.
 
 На снимке терминала могут быть видны путь к проекту, ветка Git и имя сессии. Проверь весь кадр, даже если включил демоданные клавишей `V`.
 
@@ -22,6 +22,8 @@
 **Do not disclose vulnerability details in public issues, pull requests or comments.** Open a blank [issue](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues) asking only: “How can I reach the maintainer privately about a security concern?”
 
 Wait for the repository owner to confirm a private channel. Only then share the affected Studio and OMP versions, OS, impact and minimal steps using test data. Never send credentials, conversations or a full profile. Check screenshots for private paths, branch names and session titles, even in demo mode.
+
+Keep your `statusline-studio.json` library and its `.bak`, `.corrupt-…` and `.recovery-…` copies private.
 
 For ordinary UI bugs, use the [bug report form](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml).
 

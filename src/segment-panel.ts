@@ -16,6 +16,7 @@ export interface SegmentPanelOptions {
 	rows: number;
 	editing: number | undefined;
 	sample: string | undefined;
+	visibility?: string;
 	shared: boolean;
 }
 
@@ -51,6 +52,8 @@ function inspector(options: SegmentPanelOptions, columns: number): string[] {
 	const { id } = order[position]!;
 	const fields = segmentFields(id);
 	const note = shared && fields.length ? warm(lang ? "Shared by all copies" : "Общие для всех копий") : "";
+	const reason = options.visibility && warm(options.visibility);
+	if (reason && rows === 1 && editing === undefined) return [clip(reason, columns)];
 	const lines: string[] = [];
 	// Reserve at least one row for the current field, even when the terminal shrinks.
 	if (rows > 1) {
@@ -58,14 +61,22 @@ function inspector(options: SegmentPanelOptions, columns: number): string[] {
 		if (editing !== undefined && fields.length > Math.max(1, rows - 2)) {
 			title += muted(`  ${editing + 1}/${fields.length}`);
 		}
-		const example = sample ?? muted(lang ? "No data" : "Нет данных");
-		if (rows === 2) title += `  ${example}`;
-		lines.push(note ? pair(title, note, columns) : clip(title, columns));
-		if (rows > 2) lines.push(clip(example, columns));
-		if (rows > 2 + Math.max(1, fields.length)) lines.push("");
+		const example = sample ?? reason ?? muted(lang ? "No data" : "Нет данных");
+		if (rows === 2 && reason && fields.length) lines.push(pair(note || title, reason, columns));
+		else {
+			if (rows === 2 && !reason) title += `  ${example}`;
+			const besideTitle = reason && sample && fields.length && !note && width(title) + width(reason) < columns;
+			const detail = besideTitle ? reason : note;
+			lines.push(detail ? pair(title, detail, columns) : clip(title, columns));
+			if (reason && sample && !besideTitle) {
+				if (rows >= (fields.length ? 4 : 3)) lines.push(clip(sample, columns), clip(reason, columns));
+				else lines.push(pair(sample, reason, columns));
+			} else if (rows > 2 || reason) lines.push(clip(example, columns));
+			if (fields.length && rows > lines.length + fields.length) lines.push("");
+		}
 	}
 	if (!fields.length) {
-		lines.push(muted(clip(lang ? "No settings. Move it in the list." : "Нет настроек. Перемещайте в списке.", columns)));
+		if (!reason) lines.push(muted(clip(lang ? "No settings. Move it in the list." : "Нет настроек. Перемещайте в списке.", columns)));
 		return lines;
 	}
 	const available = rows - lines.length;

@@ -68,7 +68,7 @@ export function baseLayout(): Layout {
 }
 
 export function validName(name: string): boolean {
-	return !!name.trim() && Array.from(name).length <= 32 && !/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name);
+	return !!name.trim() && Array.from(name).length <= 32 && !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name);
 }
 
 export function width(text: string): number {
