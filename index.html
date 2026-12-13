@@ -3,85 +3,190 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Statusline Studio · Edit your OMP status line</title>
-  <meta name="description" content="Move the token count to the right, keep your Git branch on the left and see what fits in a split pane. Start with one of six presets or save your own.">
-  <meta property="og:title" content="Statusline Studio · Edit your OMP status line">
-  <meta property="og:description" content="Move the token count to the right, keep your Git branch on the left and see what fits in a split pane. Start with one of six presets or save your own.">
+  <title>Statusline Studio | Status line editor for Oh My Pi (OMP)</title>
+  <meta name="description" content="Edit your Oh My Pi status line in the terminal. Preview six presets, move the Git branch and token count, or build a JSON preset here to import into Studio.">
+  <meta name="theme-color" content="#090c0e">
+  <link rel="canonical" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <link rel="alternate" hreflang="en" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <link rel="alternate" hreflang="ru" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <link rel="alternate" hreflang="x-default" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <meta property="og:site_name" content="Statusline Studio">
+  <meta property="og:title" content="Statusline Studio | Status line editor for Oh My Pi (OMP)">
+  <meta property="og:description" content="Preview six presets in OMP or build your own layout here and import it into Studio.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
-  <meta property="og:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/share.jpg">
-  <meta property="og:image:alt" content="Statusline Studio · Oh My Pi">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/social-en.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Statusline Studio for Oh My Pi">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
-  <link rel="alternate" hreflang="ru" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
-  <link rel="alternate" hreflang="en" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <meta name="twitter:title" content="Statusline Studio | Status line editor for Oh My Pi (OMP)">
+  <meta name="twitter:description" content="Preview six presets in OMP or build your own layout here and import it into Studio.">
+  <meta name="twitter:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/social-en.jpg">
+  <meta name="twitter:image:alt" content="Statusline Studio for Oh My Pi">
   <link rel="icon" href="studio.png">
   <link rel="stylesheet" href="studio.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "OMP Statusline Studio",
+    "applicationCategory": "DeveloperApplication",
+    "description": "A terminal plugin for editing the Oh My Pi status line and sharing presets as JSON.",
+    "softwareRequirements": "Oh My Pi, Git",
+    "isAccessibleForFree": true,
+    "inLanguage": ["en", "ru"],
+    "url": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/",
+    "screenshot": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/forge-en.png",
+    "installUrl": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/#install",
+    "sameAs": "https://github.com/narimanisakhanov-creator/omp-statusline-studio",
+    "license": "https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE"
+  }
+  </script>
   <script defer src="studio.js"></script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="brand"><img alt="" src="studio.png" width="40" height="40">Statusline Studio</div>
-  <nav>
-    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">GitHub</a>
+  <a class="language" href="ru.html" hreflang="ru" lang="ru">Русский</a>
+  <nav aria-label="Main">
+    <a href="#demo">Demo</a>
     <a class="manual" href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.en.md">Docs</a>
-    <a href="ru.html" hreflang="ru" lang="ru">Русский</a>
+    <a class="star" href="https://github.com/narimanisakhanov-creator/omp-statusline-studio" title="Open the repository and choose Star">Star on GitHub</a>
   </nav>
 </header>
-<main>
-  <section class="hero">
+<main id="main" tabindex="-1">
+  <section class="hero" aria-labelledby="headline">
     <div class="intro">
-      <h1>Edit your OMP status line</h1>
-      <p>Move the token count to the right, keep your Git branch on the left and see what fits in a split pane. Start with one of six presets or save your own.</p>
-      <div class="actions"><a class="primary" href="#install">Install Studio</a><a href="#demo">Watch demo</a></div>
+      <h1 id="headline">Arrange your OMP status line</h1>
+      <p>Keep your Git branch on the left and tokens on the right. Preview six presets in Oh My Pi.</p>
+      <div class="actions">
+        <a class="primary" href="#install">Install Studio</a>
+        <a href="#builder">Build a preset</a>
+      </div>
     </div>
     <figure>
       <div class="controls">
-        <div class="presets" role="group" aria-label="Preview presets">
-        <button type="button" data-preset="orbit" aria-pressed="false" data-caption="Model, folder, context and cost" data-alt="OMP editor screenshot: Orbit. Model, folder, context and cost">Orbit</button>
-        <button type="button" data-preset="forge" aria-pressed="true" data-caption="Git branch, changes and pull request" data-alt="OMP editor screenshot: Forge. Git branch, changes and pull request">Forge</button>
-        <button type="button" data-preset="flow" aria-pressed="false" data-caption="Token rate, total tokens and time" data-alt="OMP editor screenshot: Flow. Token rate, total tokens and time">Flow</button>
+        <div class="presets" role="group" aria-label="Preset screenshots" hidden>
+          <button type="button" data-preset="orbit" aria-pressed="false" data-caption="Model, folder, context and cost" data-alt="Studio in OMP with Orbit active">Orbit</button>
+          <button type="button" data-preset="forge" aria-pressed="true" data-caption="Git branch, changes and pull request" data-alt="Studio in OMP: Forge preview below the Orbit draft">Forge</button>
+          <button type="button" data-preset="flow" aria-pressed="false" data-caption="Token rate, total tokens and time" data-alt="Studio in OMP: Flow preview below the Orbit draft">Flow</button>
         </div>
-        <button type="button" id="expand" aria-haspopup="dialog">Enlarge</button>
+        <a id="expand" href="forge-en.png">Enlarge</a>
       </div>
-      <img id="screen" src="forge-en.png" alt="OMP editor screenshot: Forge. Git branch, changes and pull request" width="836" height="372" fetchpriority="high">
+      <img id="screen" src="forge-en.png" alt="Studio in OMP: Forge preview below the Orbit draft" width="836" height="372" fetchpriority="high">
       <figcaption id="caption" aria-live="polite">Git branch, changes and pull request</figcaption>
     </figure>
   </section>
+
   <div class="guide">
-    <section id="demo">
-      <h2>Compare two layouts</h2>
-      <p>Press <kbd>Space</kbd> to load a preset into your draft, then <kbd>B</kbd> to compare. Your current line appears above the draft. Both use the same session snapshot.</p>
-      <video controls playsinline preload="none" width="1200" height="800" src="demo.mp4" poster="preview.jpg" aria-label="Editing the OMP status line" aria-describedby="transcript"><a href="demo.mp4">Open video</a></video>
-      <p id="transcript">Use <kbd>←</kbd> <kbd>→</kbd> to preview narrower panes without resizing the terminal. Watch the token count disappear at 50 columns and return at 80. The recording uses the Russian interface.</p>
+    <section id="install" tabindex="-1" aria-labelledby="install-title">
+      <h2 id="install-title">Install Studio</h2>
+      <p>You’ll need <a href="https://github.com/can1357/oh-my-pi">Oh My Pi</a> and <a href="https://git-scm.com/downloads">Git</a>. Run the first two commands in your terminal.</p>
+      <div class="commands">
+        <div class="command">
+          <div class="strip"><span role="status"></span><span>1. Add the marketplace</span><button type="button" data-copy="cmd0" aria-label="Copy the command to add the marketplace" hidden>Copy</button></div>
+          <pre><code id="cmd0">omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json</code></pre>
+        </div>
+        <div class="command">
+          <div class="strip"><span role="status"></span><span>2. Install the plugin</span><button type="button" data-copy="cmd1" aria-label="Copy the command to install Studio" hidden>Copy</button></div>
+          <pre><code id="cmd1">omp plugin install omp-statusline-studio@omp-statusline-studio</code></pre>
+        </div>
+        <div class="command">
+          <div class="strip"><span role="status"></span><span>3. In a new OMP session</span><button type="button" data-copy="cmd2" aria-label="Copy the command to open Studio in English" hidden>Copy</button></div>
+          <pre><code id="cmd2">/statusline en</code></pre>
+        </div>
+      </div>
+      <p>In the editor, <kbd>Space</kbd> loads a preset into your draft. <kbd>Enter</kbd> applies it to your entire profile. <kbd>Esc</kbd> exits without saving.</p>
     </section>
-    <section id="install">
-      <h2>Installation</h2>
-      <p>You’ll need Oh My Pi and Git. Run these commands in order in your terminal.</p>
-    <div class="command">
-      <div class="strip"><span>1. Add the catalog</span><span role="status"></span><button type="button" data-copy="cmd0" aria-label="Copy: Add the catalog">Copy</button></div>
-      <pre><code id="cmd0">omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json</code></pre>
-    </div>
-    <div class="command">
-      <div class="strip"><span>2. Install the plugin</span><span role="status"></span><button type="button" data-copy="cmd1" aria-label="Copy: Install the plugin">Copy</button></div>
-      <pre><code id="cmd1">omp plugin install omp-statusline-studio@omp-statusline-studio</code></pre>
-    </div>
-    <div class="command">
-      <div class="strip"><span>3. Open in a new OMP session</span><span role="status"></span><button type="button" data-copy="cmd2" aria-label="Copy: Open in a new OMP session">Copy</button></div>
-      <pre><code id="cmd2">/statusline en</code></pre>
-    </div>
-      <p>In the main editor, <kbd>Enter</kbd> applies the draft to your entire profile. <kbd>Esc</kbd> exits without saving.</p>
+    <section id="demo" tabindex="-1" aria-labelledby="demo-title">
+      <h2 id="demo-title">From Flow to Dev</h2>
+      <p>Move the token count to the right and save the layout as a new preset.</p>
+      <video controls playsinline preload="none" width="1440" height="900" src="demo-en.mp4" poster="flow-en.png" aria-label="Creating the Dev preset in OMP" aria-describedby="transcript"><a href="demo-en.mp4">Open video</a></video>
+      <p class="video-error" role="status" hidden>Can’t play the video. <a href="demo-en.mp4">Open the MP4</a> or follow the steps below.</p>
+      <ol id="transcript">
+        <li>Select <strong>Flow</strong>, press <kbd>Space</kbd>, then <kbd>Tab</kbd> to open <strong>Segments</strong>.</li>
+        <li>Select <strong>Total tokens</strong> and press <kbd>→</kbd> to move it to the right.</li>
+        <li>Press <kbd>S</kbd>, type <strong>Dev</strong> and press <kbd>Enter</kbd> to confirm the name. Press <kbd>Enter</kbd> again to save and apply Dev.</li>
+      </ol>
     </section>
   </div>
+
+  <section id="builder" tabindex="-1" aria-labelledby="builder-title">
+    <h2 id="builder-title">Build a preset</h2>
+    <p>Select a segment to move it. This is a layout diagram, not an OMP emulator.</p>
+    <p id="builder-fallback">Enable JavaScript to build a JSON file here, or <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.en.md#create-a-preset">create a preset in Studio</a>.</p>
+    <form id="layout-builder" aria-labelledby="builder-title" hidden>
+      <div id="segment-map">
+        <div class="lane">
+          <h3 id="left-label">Left</h3>
+          <div id="left" role="group" aria-labelledby="left-label"></div>
+          <span class="empty">No segments on the left</span>
+        </div>
+        <div class="lane">
+          <h3 id="right-label">Right</h3>
+          <div id="right" role="group" aria-labelledby="right-label"></div>
+          <span class="empty">No segments on the right</span>
+        </div>
+      </div>
+      <div class="tools">
+        <div>
+          <div id="selection" role="status"></div>
+          <div class="edit" role="group" aria-labelledby="selection">
+            <button type="button" id="earlier">Earlier</button>
+            <button type="button" id="later">Later</button>
+            <button type="button" id="switch-side">Move right</button>
+            <button type="button" id="remove">Remove</button>
+          </div>
+        </div>
+        <div>
+          <label for="segment">Add a segment</label>
+          <div class="add">
+            <select id="segment"></select>
+            <button type="button" id="add-left">Add left</button>
+            <button type="button" id="add-right">Add right</button>
+          </div>
+        </div>
+      </div>
+      <div class="export">
+        <label>Preset name (up to 32 characters)<input type="text" id="preset-name" required value="My Flow" autocomplete="off"></label>
+        <label>Separator<select id="separator">
+          <option value="block">Block</option><option value="pipe">Pipe</option><option value="slash" selected>Slash</option>
+          <option value="powerline">Powerline</option><option value="powerline-thin">Powerline thin</option><option value="ascii">ASCII</option><option value="none">None</option>
+        </select></label>
+        <label>Context gauge<select id="gauge">
+          <option value="embedded">Embedded</option><option value="percentage" selected>Percentage</option><option value="annotated">Annotated</option><option value="off">Off</option>
+        </select></label>
+        <button type="submit" id="download" class="primary">Download .json</button>
+      </div>
+      <p id="download-status" role="status"></p>
+      <div class="after-export">
+        <details id="import-help">
+          <summary>Import into Studio</summary>
+          <ol>
+            <li>Run <code>omp config path</code> to find your profile. Put the downloaded file in its <code>statusline-presets/</code> folder. Create the folder if needed.</li>
+            <li>Open <code>/statusline en</code>. In <strong>Presets</strong>, press <kbd>I</kbd>, choose the file with <kbd>Enter</kbd>, then confirm or change the name.</li>
+            <li>Press <kbd>Space</kbd> to load the imported preset. In the main editor, press <kbd>Enter</kbd> to save and apply it.</li>
+          </ol>
+        </details>
+        <button type="reset" id="reset-flow">Reset to Flow</button>
+      </div>
+    </form>
+  </section>
 </main>
 <footer>
-  <span>Tested with OMP 19.6.0 · <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">MIT</a></span>
-  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.en.md">Docs</a>
-  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">Like Studio? Star it on GitHub</a>
+  <p>Share your preset or ask a question in <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions">GitHub Discussions</a>.</p>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml">Report a bug</a>
+  <span>Tested with OMP 19.6.0</span>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">MIT license</a>
 </footer>
-<dialog id="zoom" aria-label="Preview presets">
-  <form method="dialog"><button autofocus>Close</button></form>
-  <div><img alt="" width="836" height="372"></div>
+<dialog id="zoom" aria-labelledby="zoom-title">
+  <form method="dialog"><span id="zoom-title"></span><button autofocus>Close</button></form>
+  <div tabindex="0" role="region" aria-label="Enlarged screenshot"><img alt="" width="836" height="372"></div>
 </dialog>
 </body>
 </html>

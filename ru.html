@@ -3,85 +3,186 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Statusline Studio · Настрой строку состояния в OMP</title>
-  <meta name="description" content="Перенеси счётчик токенов вправо, оставь ветку Git слева и проверь, что поместится в узком окне. Выбирай из шести пресетов или сохрани свой.">
-  <meta property="og:title" content="Statusline Studio · Настрой строку состояния в OMP">
-  <meta property="og:description" content="Перенеси счётчик токенов вправо, оставь ветку Git слева и проверь, что поместится в узком окне. Выбирай из шести пресетов или сохрани свой.">
+  <title>Statusline Studio | Редактор строки состояния Oh My Pi (OMP)</title>
+  <meta name="description" content="Настрой строку состояния Oh My Pi в терминале. Выбери один из шести пресетов или собери свою раскладку на сайте и импортируй её в Studio из JSON.">
+  <meta name="theme-color" content="#090c0e">
+  <link rel="canonical" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <link rel="alternate" hreflang="en" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <link rel="alternate" hreflang="ru" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <link rel="alternate" hreflang="x-default" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <meta property="og:site_name" content="Statusline Studio">
+  <meta property="og:title" content="Statusline Studio | Редактор строки состояния Oh My Pi (OMP)">
+  <meta property="og:description" content="Выбери один из шести пресетов в OMP или собери свою раскладку на сайте и импортируй её в Studio.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
   <meta property="og:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/share.jpg">
-  <meta property="og:image:alt" content="Statusline Studio · Oh My Pi">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Statusline Studio. Строка состояния для Oh My Pi">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
-  <link rel="alternate" hreflang="ru" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
-  <link rel="alternate" hreflang="en" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <meta name="twitter:title" content="Statusline Studio | Редактор строки состояния Oh My Pi (OMP)">
+  <meta name="twitter:description" content="Выбери один из шести пресетов в OMP или собери свою раскладку на сайте и импортируй её в Studio.">
+  <meta name="twitter:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/share.jpg">
+  <meta name="twitter:image:alt" content="Statusline Studio. Строка состояния для Oh My Pi">
   <link rel="icon" href="studio.png">
   <link rel="stylesheet" href="studio.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "OMP Statusline Studio",
+    "applicationCategory": "DeveloperApplication",
+    "description": "Плагин для настройки строки состояния Oh My Pi в терминале и обмена пресетами в формате JSON.",
+    "softwareRequirements": "Oh My Pi, Git",
+    "isAccessibleForFree": true,
+    "inLanguage": ["en", "ru"],
+    "url": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html",
+    "screenshot": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/forge-ru.png",
+    "installUrl": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html#install",
+    "sameAs": "https://github.com/narimanisakhanov-creator/omp-statusline-studio",
+    "license": "https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE"
+  }
+  </script>
   <script defer src="studio.js"></script>
 </head>
 <body>
+<a class="skip" href="#main">К содержанию</a>
 <header>
   <div class="brand"><img alt="" src="studio.png" width="40" height="40">Statusline Studio</div>
-  <nav>
-    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">GitHub</a>
+  <a class="language" href="index.html" hreflang="en" lang="en">English</a>
+  <nav aria-label="Основное меню">
+    <a href="#demo">Демо</a>
     <a class="manual" href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.md">Инструкция</a>
-    <a href="index.html" hreflang="en" lang="en">English</a>
+    <a class="star" href="https://github.com/narimanisakhanov-creator/omp-statusline-studio" title="Открой репозиторий и нажми Star">Звезда на GitHub</a>
   </nav>
 </header>
-<main>
-  <section class="hero">
+<main id="main" tabindex="-1">
+  <section class="hero" aria-labelledby="headline">
     <div class="intro">
-      <h1>Настрой строку состояния в OMP</h1>
-      <p>Перенеси счётчик токенов вправо, оставь ветку Git слева и проверь, что поместится в узком окне. Выбирай из шести пресетов или сохрани свой.</p>
-      <div class="actions"><a class="primary" href="#install">Установить</a><a href="#demo">Смотреть демо</a></div>
+      <h1 id="headline">Настрой строку состояния OMP</h1>
+      <p>Оставь ветку Git слева, а счётчик токенов перенеси вправо. В редакторе для Oh My Pi есть шесть готовых пресетов.</p>
+      <div class="actions">
+        <a class="primary" href="#install">Установить</a>
+        <a href="#builder">Собрать пресет</a>
+      </div>
     </div>
     <figure>
       <div class="controls">
-        <div class="presets" role="group" aria-label="Пресеты в редакторе">
-        <button type="button" data-preset="orbit" aria-pressed="false" data-caption="Модель, папка, контекст и стоимость" data-alt="Снимок редактора OMP: Orbit. Модель, папка, контекст и стоимость">Orbit</button>
-        <button type="button" data-preset="forge" aria-pressed="true" data-caption="Ветка Git, изменения и пул-реквест" data-alt="Снимок редактора OMP: Forge. Ветка Git, изменения и пул-реквест">Forge</button>
-        <button type="button" data-preset="flow" aria-pressed="false" data-caption="Скорость, счётчик токенов и время" data-alt="Снимок редактора OMP: Flow. Скорость, счётчик токенов и время">Flow</button>
+        <div class="presets" role="group" aria-label="Снимки пресетов" hidden>
+          <button type="button" data-preset="orbit" aria-pressed="false" data-caption="Модель, папка, контекст и стоимость" data-alt="Редактор Studio в OMP с активным пресетом Orbit">Orbit</button>
+          <button type="button" data-preset="forge" aria-pressed="true" data-caption="Ветка Git, изменения и пул-реквест" data-alt="Редактор Studio в OMP: под черновиком Orbit виден пресет Forge">Forge</button>
+          <button type="button" data-preset="flow" aria-pressed="false" data-caption="Скорость, счётчик токенов и время" data-alt="Редактор Studio в OMP: под черновиком Orbit виден пресет Flow">Flow</button>
         </div>
-        <button type="button" id="expand" aria-haspopup="dialog">Увеличить</button>
+        <a id="expand" href="forge-ru.png">Увеличить</a>
       </div>
-      <img id="screen" src="forge-ru.png" alt="Снимок редактора OMP: Forge. Ветка Git, изменения и пул-реквест" width="836" height="372" fetchpriority="high">
+      <img id="screen" src="forge-ru.png" alt="Редактор Studio в OMP: под черновиком Orbit виден пресет Forge" width="836" height="372" fetchpriority="high">
       <figcaption id="caption" aria-live="polite">Ветка Git, изменения и пул-реквест</figcaption>
     </figure>
   </section>
+
   <div class="guide">
-    <section id="demo">
-      <h2>Сравни две строки</h2>
-      <p>Загрузи пресет в черновик клавишей <kbd>Пробел</kbd> и нажми <kbd>B</kbd>. Сверху будет текущая строка, снизу твой вариант. Обе используют один снимок сессии.</p>
-      <video controls playsinline preload="none" width="1200" height="800" src="demo.mp4" poster="preview.jpg" aria-label="Как настроить строку состояния в OMP" aria-describedby="transcript"><a href="demo.mp4">Открыть видео</a></video>
-      <p id="transcript">Стрелками <kbd>←</kbd> <kbd>→</kbd> проверь меньшую ширину, не меняя размер терминала. В ролике видно, как на 50 колонках счётчик исчезает, а на 80 возвращается.</p>
+    <section id="install" tabindex="-1" aria-labelledby="install-title">
+      <h2 id="install-title">Установка Studio</h2>
+      <p>Понадобятся <a href="https://github.com/can1357/oh-my-pi">Oh My Pi</a> и <a href="https://git-scm.com/downloads">Git</a>. Первые две команды выполни в терминале.</p>
+      <div class="commands">
+        <div class="command">
+          <div class="strip"><span role="status"></span><span>1. Добавь каталог</span><button type="button" data-copy="cmd0" aria-label="Копировать команду добавления каталога" hidden>Копировать</button></div>
+          <pre><code id="cmd0">omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json</code></pre>
+        </div>
+        <div class="command">
+          <div class="strip"><span role="status"></span><span>2. Установи плагин</span><button type="button" data-copy="cmd1" aria-label="Копировать команду установки Studio" hidden>Копировать</button></div>
+          <pre><code id="cmd1">omp plugin install omp-statusline-studio@omp-statusline-studio</code></pre>
+        </div>
+        <div class="command">
+          <div class="strip"><span role="status"></span><span>3. В новой сессии OMP</span><button type="button" data-copy="cmd2" aria-label="Копировать команду запуска Studio на русском" hidden>Копировать</button></div>
+          <pre><code id="cmd2">/statusline ru</code></pre>
+        </div>
+      </div>
+      <p>В редакторе <kbd>Пробел</kbd> загрузит пресет в черновик. <kbd>Enter</kbd> применит его ко всему профилю. <kbd>Esc</kbd> закроет редактор без сохранения.</p>
     </section>
-    <section id="install">
-      <h2>Установка</h2>
-      <p>Понадобятся Oh My Pi и Git. Выполни команды по очереди в терминале.</p>
-    <div class="command">
-      <div class="strip"><span>1. Добавь каталог</span><span role="status"></span><button type="button" data-copy="cmd0" aria-label="Копировать: Добавь каталог">Копировать</button></div>
-      <pre><code id="cmd0">omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json</code></pre>
-    </div>
-    <div class="command">
-      <div class="strip"><span>2. Установи плагин</span><span role="status"></span><button type="button" data-copy="cmd1" aria-label="Копировать: Установи плагин">Копировать</button></div>
-      <pre><code id="cmd1">omp plugin install omp-statusline-studio@omp-statusline-studio</code></pre>
-    </div>
-    <div class="command">
-      <div class="strip"><span>3. Открой в новой сессии OMP</span><span role="status"></span><button type="button" data-copy="cmd2" aria-label="Копировать: Открой в новой сессии OMP">Копировать</button></div>
-      <pre><code id="cmd2">/statusline ru</code></pre>
-    </div>
-      <p>В главном окне редактора <kbd>Enter</kbd> применит черновик ко всему профилю. <kbd>Esc</kbd> закроет редактор без сохранения.</p>
+    <section id="demo" tabindex="-1" aria-labelledby="demo-title">
+      <h2 id="demo-title">Сравни две строки</h2>
+      <p>Загрузи пресет в черновик клавишей <kbd>Пробел</kbd> и нажми <kbd>B</kbd>. Сверху увидишь текущую строку, снизу свой вариант.</p>
+      <video controls playsinline preload="none" width="1200" height="800" src="demo.mp4" poster="preview.jpg" aria-label="Сравнение строк разной ширины в OMP" aria-describedby="transcript"><a href="demo.mp4">Открыть видео</a></video>
+      <p class="video-error" role="status" hidden>Не удалось запустить видео. <a href="demo.mp4">Открой MP4</a> или повтори шаги по описанию.</p>
+      <p id="transcript">Обе строки используют один снимок сессии. Стрелками <kbd>←</kbd> <kbd>→</kbd> меняй ширину предпросмотра. На 50 колонках счётчик токенов исчезает, а на 80 возвращается.</p>
     </section>
   </div>
+
+  <section id="builder" tabindex="-1" aria-labelledby="builder-title">
+    <h2 id="builder-title">Собери свой пресет</h2>
+    <p>Выбери сегмент, чтобы переместить его. Это схема раскладки, а не эмуляция OMP.</p>
+    <p id="builder-fallback">Включи JavaScript для скачивания JSON или <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.md#свой-пресет">создай пресет в Studio</a>.</p>
+    <form id="layout-builder" aria-labelledby="builder-title" hidden>
+      <div id="segment-map">
+        <div class="lane">
+          <h3 id="left-label">Слева</h3>
+          <div id="left" role="group" aria-labelledby="left-label"></div>
+          <span class="empty">Слева нет сегментов</span>
+        </div>
+        <div class="lane">
+          <h3 id="right-label">Справа</h3>
+          <div id="right" role="group" aria-labelledby="right-label"></div>
+          <span class="empty">Справа нет сегментов</span>
+        </div>
+      </div>
+      <div class="tools">
+        <div>
+          <div id="selection" role="status"></div>
+          <div class="edit" role="group" aria-labelledby="selection">
+            <button type="button" id="earlier">На шаг назад</button>
+            <button type="button" id="later">На шаг вперёд</button>
+            <button type="button" id="switch-side">Вправо</button>
+            <button type="button" id="remove">Убрать</button>
+          </div>
+        </div>
+        <div>
+          <label for="segment">Добавить сегмент</label>
+          <div class="add">
+            <select id="segment"></select>
+            <button type="button" id="add-left">Добавить слева</button>
+            <button type="button" id="add-right">Добавить справа</button>
+          </div>
+        </div>
+      </div>
+      <div class="export">
+        <label>Имя пресета (до 32 знаков)<input type="text" id="preset-name" required value="Мой Flow" autocomplete="off"></label>
+        <label>Разделитель<select id="separator">
+          <option value="block">Блок</option><option value="pipe">Черта</option><option value="slash" selected>Слеш</option>
+          <option value="powerline">Powerline</option><option value="powerline-thin">Тонкий Powerline</option><option value="ascii">ASCII</option><option value="none">Нет</option>
+        </select></label>
+        <label>Шкала контекста<select id="gauge">
+          <option value="embedded">В строке</option><option value="percentage" selected>Проценты</option><option value="annotated">С подписью</option><option value="off">Выкл</option>
+        </select></label>
+        <button type="submit" id="download" class="primary">Скачать .json</button>
+      </div>
+      <p id="download-status" role="status"></p>
+      <div class="after-export">
+        <details id="import-help">
+          <summary>Как импортировать в Studio</summary>
+          <ol>
+            <li>Выполни <code>omp config path</code>, чтобы найти папку профиля. Положи скачанный файл в подпапку <code>statusline-presets/</code>. Если её нет, создай.</li>
+            <li>Открой <code>/statusline ru</code>. В разделе <strong>Пресеты</strong> нажми <kbd>I</kbd> (<kbd>Ш</kbd>), выбери файл клавишей <kbd>Enter</kbd> и подтверди или измени имя.</li>
+            <li>Загрузи пресет клавишей <kbd>Пробел</kbd>. В главном окне редактора нажми <kbd>Enter</kbd>, чтобы сохранить и применить его.</li>
+          </ol>
+        </details>
+        <button type="reset" id="reset-flow">Вернуть Flow</button>
+      </div>
+    </form>
+  </section>
 </main>
 <footer>
-  <span>Проверено с OMP 19.6.0 · <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">MIT</a></span>
-  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.md">Инструкция</a>
-  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">Нравится Studio? Поставь звезду на GitHub</a>
+  <p>Покажи свой пресет или задай вопрос в <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions">GitHub Discussions</a>.</p>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml">Сообщить об ошибке</a>
+  <span>Проверено с OMP 19.6.0</span>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">Лицензия MIT</a>
 </footer>
-<dialog id="zoom" aria-label="Пресеты в редакторе">
-  <form method="dialog"><button autofocus>Закрыть</button></form>
-  <div><img alt="" width="836" height="372"></div>
+<dialog id="zoom" aria-labelledby="zoom-title">
+  <form method="dialog"><span id="zoom-title"></span><button autofocus>Закрыть</button></form>
+  <div tabindex="0" role="region" aria-label="Увеличенный снимок"><img alt="" width="836" height="372"></div>
 </dialog>
 </body>
 </html>

@@ -1,102 +1,200 @@
 :root {
   color-scheme: dark;
+  --page: #090c0e;
+  --surface: #11181b;
+  --line: #303b40;
+  --edge: #68787e;
   --ink: #f3f6f7;
-  --dim: #acb6bd;
+  --dim: #b7c3ca;
   --mint: #65e9ce;
-  --line: #2b3338;
+  --tint: #12362f;
   --mono: 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
-  background: #090c0e;
+  --space: clamp(2rem, 4vw, 4rem);
+  --radius: 8px;
   color: var(--ink);
-  font: 17px/1.55 'Segoe UI', system-ui, sans-serif;
-  scroll-padding-top: 32px;
+  background: var(--page);
+  font: 100%/1.55 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  scroll-padding-top: 1.5rem;
 }
+
 * { box-sizing: border-box }
-body { margin: 0 }
-body > * { width: min(91%, 1310px); margin-inline: auto }
-button, a { color: inherit; font: inherit; cursor: pointer }
-button { background: none; border: 0; padding: 0 }
-a { text-underline-offset: .24em; text-decoration-color: #687479 }
-a:hover, button:hover { color: var(--mint) }
-:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px }
+[hidden] { display: none !important }
+body, h1, h2, h3, figure, p, pre, ol { margin: 0 }
+header, main, footer { width: min(91%, 85rem); margin-inline: auto }
+button, input, select { font: inherit; color: inherit; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); padding: 8px 12px; min-height: 44px }
+a { color: inherit; text-decoration-color: var(--edge); text-underline-offset: .22em; text-decoration-thickness: 1px }
+button, select, summary { cursor: pointer }
+button:disabled { cursor: default; color: #96a4aa; border-color: var(--line); background: var(--page) }
+a:hover, summary:hover, button:enabled:hover { color: var(--mint); border-color: var(--mint); text-decoration-color: currentColor }
+:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px }
+main:focus-visible, section:focus-visible { outline: none }
+main:focus-visible h1, section:focus-visible h2 { outline: 2px solid var(--mint); outline-offset: 4px }
 img, video { display: block; max-width: 100%; height: auto }
-header, footer, nav, .brand, .actions, .strip, .controls, .presets { display: flex; align-items: center }
-header, footer, .strip, .controls { justify-content: space-between }
-header, footer { padding-block: 21px; font-size: .9rem; gap: 18px }
-header { border-bottom: 1px solid var(--line) }
-.brand { font-size: 1.15rem; font-weight: 680; letter-spacing: -.04em; gap: 8px; white-space: nowrap }
-.brand img { width: 40px; mix-blend-mode: screen }
-nav { gap: clamp(18px, 3vw, 40px) }
-nav a { text-decoration: none }
-[hreflang] { color: var(--mint); font-family: var(--mono) }
-.hero, .guide { display: grid; align-items: center; gap: clamp(34px, 4vw, 68px) }
-.hero { grid-template-columns: minmax(0, .87fr) minmax(0, 1.55fr); padding-block: clamp(64px, 7.3vw, 106px) }
-h1, h2, p, figure, pre { margin: 0 }
-h1, h2 { font-weight: 650; letter-spacing: -.055em; text-wrap: balance }
-h1 { font-size: clamp(2.6rem, 4.65vw, 4rem); line-height: 1.06 }
-h2 { font-size: clamp(1.75rem, 2.85vw, 2.55rem); line-height: 1.14 }
-p { color: var(--dim); text-wrap: pretty; margin-block: 20px }
-.intro p { font-size: clamp(1rem, 1.3vw, 1.15rem); max-width: 41ch; margin-block: 24px 32px }
-.actions { gap: 24px; flex-wrap: wrap; font-size: .94rem; font-weight: 580 }
-.primary { padding: .8em 1.3em; border-radius: 7px; color: #042720; background: var(--mint); text-decoration: none }
-.primary:hover { color: #031513; background: #99f5e1 }
-.controls, .presets, .strip, figcaption, code, kbd, footer { font-family: var(--mono) }
-.controls { margin-bottom: 14px; gap: 10px; font-size: .88rem }
-.presets { gap: clamp(6px, 1vw, 22px) }
-.presets button { border-bottom: 2px solid transparent; padding: .45em .48em; color: var(--dim) }
-.presets button[aria-pressed=true] { border-color: var(--mint); color: var(--mint) }
-.presets button:hover, #expand:hover { color: white }
-#expand { color: var(--dim); padding-block: 10px; font-size: .88em }
-#screen { width: 100%; border: 1px solid #49545a; border-radius: 9px; box-shadow: 0 23px 65px #0005 }
-figure { min-width: 0 }
-figcaption { font-size: .85rem; margin-top: 15px; color: var(--mint); line-height: 1.45 }
-.guide { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); align-items: start; padding-block: clamp(46px, 5vw, 78px); border-block: 1px solid var(--line) }
-.guide > section { min-width: 0 }
-video { width: 100%; background: black; border-radius: 9px; border: 1px solid var(--line); margin-block: 26px 22px }
-.guide p { max-width: 61ch; font-size: .98rem }
-.guide p:last-child { margin-bottom: 0 }
-kbd { color: var(--ink); background: #1d2326; border: 1px solid #394349; padding: .08em .35em; border-radius: 4px; white-space: nowrap; font-size: .84em }
-.command { background: #101518; border: 1px solid var(--line); border-radius: 8px; margin-block: 14px; overflow: hidden }
-.strip { flex-wrap: wrap; gap: 0 8px; font-size: .85rem; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--dim) }
-.strip [role=status] { font: .78rem 'Segoe UI',system-ui,sans-serif; margin-left: auto; color: var(--ink) }
-.strip button { color: var(--mint); min-height: 42px; margin-left: 4px }
-.strip button:hover { text-decoration: underline; text-underline-offset: .18em }
-pre { padding: 15px 16px 17px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .87rem; line-height: 1.48 }
-code { user-select: all }
-footer { color: var(--dim); flex-wrap: wrap; font-size: .82rem; padding-block: 30px 42px }
+h1, h2 { font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; font-weight: 650; letter-spacing: -.042em; line-height: 1.08; text-wrap: balance }
+h1 { font-size: clamp(2.4rem, 4.35vw, 4.1rem) }
+h2 { font-size: clamp(1.75rem, 2.6vw, 2.5rem); margin-bottom: 16px }
+h3 { color: var(--dim); font-size: .94rem; font-weight: 550; margin-bottom: 8px }
+p, ol { color: var(--dim); text-wrap: pretty; max-width: 67ch }
+strong, p a, ol a, code, kbd { color: var(--ink) }
+strong { font-weight: 600 }
+code, kbd { font: .9em/1.5 var(--mono) }
+code { overflow-wrap: anywhere }
+kbd { display: inline-block; padding: 0 5px; background: var(--surface); border: 1px solid #49555a; border-radius: 4px; white-space: nowrap }
+ol { padding-inline-start: 1.5em }
+li + li { margin-top: 8px }
+li::marker { color: var(--mint) }
+
+/* The language switch stays beside the wordmark when navigation wraps. */
+.skip { position: absolute; top: 8px; left: 8px; z-index: 1; background: var(--surface); color: var(--ink); padding: 10px 16px }
+.skip:not(:focus) { transform: translateY(-150%) }
+header, footer, nav, .brand, .actions, .controls, .presets, .strip, .edit, .after-export { display: flex; align-items: center }
+header, nav { gap: clamp(1.25rem, 2.6vw, 2.5rem) }
+header { padding-block: 14px; border-bottom: 1px solid var(--line); font-size: .94rem }
+.brand { margin-inline-end: auto; gap: 8px; font-size: 1.25rem; font-weight: 650; letter-spacing: -.035em }
+.brand img { mix-blend-mode: screen }
+header a, #expand, .primary { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; text-decoration: none }
+.language { color: var(--mint) }
+.language:hover, #expand:hover, .strip button:hover, #reset-flow:hover { text-decoration: underline; text-underline-offset: .22em }
+.star { padding: 8px 16px; border: 1px solid var(--edge); border-radius: var(--radius); font-weight: 550 }
+
+/* Screenshot viewer */
+.hero, .guide { display: grid; align-items: center; gap: var(--space) }
+.hero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); padding-block: clamp(3rem, 5.2vw, 5rem) }
+.intro p { margin-block: 20px 28px; max-width: 40ch; font-size: clamp(1.0625rem, 1.35vw, 1.25rem); line-height: 1.5 }
+.actions { gap: 12px 24px; flex-wrap: wrap; font-weight: 600 }
+.actions a { display: inline-flex; align-items: center; min-height: 48px }
+.primary { background: var(--mint); border: 0; border-radius: var(--radius); padding: 10px 20px; font-weight: 600; color: #042720 }
+.primary:hover, button.primary:enabled:hover { color: #031513; background: #99f5e1 }
+.controls, .presets { gap: clamp(4px, 1vw, 16px) }
+.controls { justify-content: space-between; margin-bottom: 12px }
+.presets button, .strip button, #reset-flow, #zoom button { background: transparent; padding: 6px 0; color: var(--mint); border: 0; border-radius: 0; font-weight: 550 }
+.presets button { position: relative; font: 500 .94rem/1.4 var(--mono); color: var(--dim); padding-inline: 8px }
+.presets button[aria-pressed=true] { color: var(--mint) }
+.presets button::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: currentColor; transform: scaleX(0) }
+.presets button[aria-pressed=true]::after { transform: scaleX(1) }
+#expand { color: var(--dim); font-size: .92rem; margin-inline-start: auto }
+#screen { width: 100%; aspect-ratio: 836 / 372; background: #0c0c0c; border-radius: var(--radius); border: 1px solid #445156 }
+figcaption { font-size: .94rem; margin-top: 12px; color: var(--dim) }
+
+/* Installation and recording */
+.guide, #builder { padding-block: var(--space); border-top: 1px solid var(--line) }
+.guide { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start }
+.commands, video { width: 100%; border: 1px solid var(--line); border-radius: var(--radius); margin-block: 24px }
+.commands { background: var(--surface) }
+.command { padding: 8px 20px 16px }
+.command + .command { border-top: 1px solid var(--line) }
+.strip { flex-wrap: wrap; gap: 0 12px; font-size: .94rem; color: var(--dim) }
+.strip [role=status] { order: 1; margin-inline-start: auto; font-size: .875rem; color: var(--ink) }
+.strip button { order: 2 }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5 }
+pre code { font-size: .92rem; user-select: all }
+video { aspect-ratio: 8 / 5; object-fit: contain; background: #0c0c0c }
+:lang(ru) video { aspect-ratio: 3 / 2 }
+.video-error { margin-bottom: 16px }
+
+/* The two sides use the same reading order as Studio's segment map. */
+#builder > p { max-width: 80ch }
+#builder-fallback { margin-top: 16px }
+#layout-builder { margin-top: 24px; font-size: .94rem }
+#segment-map, .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+#segment-map { padding: 16px 20px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius) }
+.lane:first-child { padding-inline-end: 20px; border-inline-end: 1px solid var(--line) }
+.lane:last-child { padding-inline-start: 20px; text-align: end }
+.lane [role=group] { position: relative; display: flex; gap: 8px; flex-wrap: wrap; padding: 6px; margin: -6px; max-height: 13.5rem; overflow: auto }
+.lane [role=group]:empty, .lane [role=group]:not(:empty) + .empty { display: none }
+.empty { display: block; color: var(--dim); padding-block: 10px }
+#right { justify-content: flex-end }
+[data-segment] { font: .9rem/1.45 var(--mono); background: var(--page); max-width: 100%; overflow-wrap: anywhere }
+[data-segment][aria-pressed=true] { border-color: var(--mint); color: var(--mint); background: var(--tint); box-shadow: inset 0 -3px var(--mint) }
+.tools { margin-block: 20px; gap: 16px var(--space) }
+#selection, label { display: block; color: var(--dim) }
+#selection, [for=segment] { margin-bottom: 8px }
+.edit { gap: 8px; flex-wrap: wrap }
+.add { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px }
+input, select { display: block; width: 100%; min-width: 0; font-size: 1rem; color: var(--ink); min-height: 46px; padding-block: 8px }
+.export { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 16px; padding-top: 20px; border-top: 1px solid var(--line) }
+.export input, .export select { margin-top: 8px }
+#download { min-height: 46px }
+.after-export { align-items: start; justify-content: space-between; gap: 0 16px; flex-wrap: wrap; margin-top: 12px }
+#reset-flow { color: var(--dim) }
+summary { color: var(--mint); padding-block: 10px; min-height: 44px; width: fit-content }
+#download-status:not(:empty) { margin-top: 12px; overflow-wrap: anywhere; color: var(--mint) }
+
+footer { border-top: 1px solid var(--line); font-size: .94rem; color: var(--dim); gap: 16px 32px; flex-wrap: wrap; padding-block: 32px 40px }
+footer p { margin-inline-end: auto }
 footer a { color: var(--ink) }
-#zoom { background: #090c0e; border: 1px solid #4e5e62; border-radius: 10px; width: min(1220px,96%); padding: 0; color: var(--ink); max-height: 95dvh }
+#zoom { background: var(--page); border: 1px solid var(--edge); border-radius: var(--radius); width: min(76rem, 96%); padding: 0; color: var(--ink); max-height: 95dvh }
 #zoom::backdrop { background: #050607e8 }
-#zoom form { display: flex; justify-content: end; padding-inline: 16px }
-#zoom button { color: var(--mint); min-height: 48px }
-#zoom div { overflow: auto }
+#zoom form { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px }
+#zoom-title { font-family: var(--mono) }
+#zoom div { overflow: auto; overscroll-behavior: contain; max-height: calc(95dvh - 56px) }
+#zoom div:focus-visible { outline-offset: -3px }
 #zoom img { width: 100%; min-width: 836px; max-width: none }
-@media (max-width: 1100px) {
-  .hero { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr) }
-  .actions { gap: 16px }
-  .guide { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+
+@media (prefers-reduced-motion: no-preference) {
+  a, button { transition: color 150ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out }
+  .presets button::after { transition: transform 160ms cubic-bezier(.33, 1, .68, 1) }
+  .primary:active, .tools button:enabled:active { transform: translateY(1px) }
+  #zoom[open] { animation: enlarge 180ms cubic-bezier(.33, 1, .68, 1) }
+  [data-segment][aria-pressed=true] { animation: place 150ms ease-out }
+  @keyframes enlarge { from { opacity: .6; transform: scale(.98) } }
+  @keyframes place { from { transform: translateY(3px) } }
 }
-@media (max-width: 915px) {
-  body > * { width: min(90%, 770px) }
-  .hero, .guide { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 48px }
-  .intro p { max-width: 60ch; margin-block: 17px 24px }
-  h1 { font-size: clamp(2.28rem, 7.4vw, 3.5rem); max-width: 19ch }
-  header { padding-block: 16px }
-  .guide p { max-width: 68ch }
+
+@media (max-width: 70rem) {
+  .tools { grid-template-columns: minmax(0, 1fr) }
+  .intro p { font-size: 1rem }
+  .actions { gap: 8px 16px }
+  .strip [role=status]:not(:empty) { order: 3; width: 100%; margin-bottom: 8px }
+  .strip button { margin-inline-start: auto }
 }
-@media (max-width: 560px) {
-  .brand { gap: 4px; font-size: 1rem }
-  .brand img { width: 31px }
-  header { gap: 12px }
-  nav { gap: 14px; font-size: .85rem }
-  nav .manual { display: none }
-  .controls { font-size: .82rem }
-  .presets button { padding: 11px 5px }
-  .hero, .guide { padding-block: 38px; gap: 30px }
-  footer { gap: 14px; align-items: start; flex-direction: column }
-  .strip { padding-inline: 12px; font-size: .79rem }
-  .strip button { min-height: 44px }
-  .strip [role=status]:not(:empty) { order: 1; width: 100%; margin-bottom: 8px }
-  pre { font-size: .83rem; padding: 13px }
-  .actions { font-size: .88rem }
+@media (max-width: 57rem) {
+  header, main, footer { width: min(91%, 48rem) }
+  .hero, .guide { grid-template-columns: minmax(0, 1fr); gap: 40px }
+  .hero { padding-block: 40px }
+  h1 { font-size: clamp(2.1rem, 7.3vw, 3.5rem); max-width: 18ch }
+  .intro p { max-width: 55ch; margin-block: 16px 24px; font-size: 1.0625rem }
+  .export { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
-@media (max-width: 364px) { nav a:first-child { display: none } .actions { gap: 14px } }
+@media (max-width: 42rem) {
+  header, main, footer { width: calc(100% - 32px) }
+  header { gap: 4px 16px; padding-block: 8px; flex-wrap: wrap }
+  .brand { gap: 4px; font-size: 1.0625rem }
+  .brand img { width: 32px }
+  nav { flex-basis: 100%; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .9rem }
+  .star { padding-inline: 10px }
+  .hero, .guide { gap: 28px }
+  .hero { padding-block: 32px }
+  .actions { font-size: .96rem }
+  .presets button { font-size: .875rem; padding-inline: 6px }
+  .controls { margin-bottom: 8px }
+  .command { padding: 8px 12px 12px }
+  .commands, video { margin-block: 16px }
+  .strip { font-size: .875rem; gap: 0 8px }
+  pre code { font-size: .875rem }
+  #segment-map { grid-template-columns: minmax(0, 1fr); padding: 12px }
+  .lane:first-child { border-inline-end: 0; border-bottom: 1px solid var(--line); padding: 0 0 16px }
+  .lane:last-child { padding: 12px 0 0 }
+  .add, .edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .add select, .export label:first-child, #download { grid-column: 1 / -1 }
+  .tools button { padding-inline: 6px }
+  .export { gap: 12px }
+  footer { padding-block: 24px 32px; gap: 16px }
+  footer p { flex-basis: 100% }
+}
+@media (max-width: 24rem) {
+  nav { gap: 6px; font-size: .84rem }
+  .star { padding-inline: 6px }
+  .intro p { font-size: 1rem }
+  .actions { gap: 8px 12px }
+  .primary { padding-inline: 14px }
+  .controls { flex-wrap: wrap; gap: 4px }
+  .presets { gap: 0 }
+  #expand { font-size: .85rem }
+  .export { grid-template-columns: minmax(0, 1fr) }
+  .tools button { font-size: .875rem }
+}
+@media (forced-colors: active) {
+  [data-segment][aria-pressed=true], .presets button[aria-pressed=true] { border-bottom: 3px solid Highlight }
+  .primary { border: 1px solid ButtonText }
+}
