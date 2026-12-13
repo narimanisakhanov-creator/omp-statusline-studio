@@ -10,28 +10,33 @@
     <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.0"><img src="https://img.shields.io/badge/OMP-19.6.0-5162a5" alt="Проверено на OMP 19.6.0"></a>
   </p>
   <p>
+    <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">Сайт</a> &ensp;
+    <strong><a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html#demo">Демо без установки</a></strong> &ensp;
     <a href="#установка">Установка</a> &ensp;
-    <a href="#свой-пресет">Свой пресет</a> &ensp;
-    <a href="#справка">Справка</a> &ensp;
+    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions">Обсуждения</a> &ensp;
     <a href="README.en.md">English</a>
   </p>
   <img src="assets/presets-ru.gif" alt="Сравнение Forge и Flow с текущим пресетом Orbit и применение Flow">
 </div>
 
+[Снимок редактора с пресетом Forge (PNG)](https://narimanisakhanov-creator.github.io/omp-statusline-studio/forge-ru.png)
+
 ## Установка
 
-Нужны OMP и Git. Выполни в терминале:
+Понадобятся Oh My Pi (OMP) и Git. **В терминале** добавь каталог плагина и установи Studio:
 
 ```sh
 omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json
 omp plugin install omp-statusline-studio@omp-statusline-studio
 ```
 
-В новой сессии OMP введи **`/statusline ru`** и нажми `Enter`.
+**В новой сессии OMP** введи `/statusline ru` и нажми `Enter`.
+
+1. Стрелками `↑` `↓` посмотри, как выглядят пресеты.
+2. Нажми `Пробел`, чтобы загрузить выбранный пресет в черновик.
+3. В основном окне `Enter` применит черновик **ко всему профилю**. Если просто смотришь, нажми `Esc` для выхода без сохранения.
 
 ![Ввод /statusline ru и открытие вкладки «Пресеты»](assets/open-ru.gif)
-
-`↑` `↓` листают пресеты. `Пробел` загружает пресет в черновик. `Enter` применяет черновик ко всему профилю. `Esc` закрывает редактор без сохранения.
 
 <details>
 <summary>Какую строку выбрать?</summary>
@@ -46,6 +51,8 @@ omp plugin install omp-statusline-studio@omp-statusline-studio
 | **Relay** | Субагенты, расширения, участники и трансляция |
 
 </details>
+
+[Свой пресет](#свой-пресет) · [Сравнение](#сравнить-с-текущей-строкой) · [Сегменты](#настроить-сегмент) · [Управление пресетами](#управление-пресетами) · [Справка](#справка)
 
 ## Свой пресет
 
@@ -121,7 +128,9 @@ omp plugin install omp-statusline-studio@omp-statusline-studio
 <details>
 <summary>Почему в OMP стоит custom и куда пропали сегменты?</summary>
 
-OMP называет пользовательскую раскладку `custom`. В Studio **Активен** отмечает применённый пресет, а `›` указывает на выбранный для просмотра. Настройки проекта могут переопределить профиль.
+OMP называет пользовательскую раскладку `custom`. В Studio **Активен** отмечает применённый пресет, а `›` указывает на выбранный для просмотра.
+
+Если проект переопределяет `statusLine.*`, Studio не откроется. Запусти OMP из каталога без этих переопределений, чтобы изменить строку профиля.
 
 Выбери скрытый сегмент в **Составе**. Подсказка объяснит причину: нехватка места или данных, настройки Git или перенос значения на шкалу.
 
@@ -184,10 +193,18 @@ bun test
 omp --profile studio-dev --no-extensions -e ./index.ts
 ```
 
-В отчёте об ошибке укажи версии OMP и Studio, ОС, размер терминала и нажатые клавиши. Не публикуй конфиг, ключи и переписку.
+[Как проверить правку в отдельном профиле и открыть pull request](https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/CONTRIBUTING.md)
 
 </details>
 
-[Сообщить об ошибке](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) &ensp; [Русские настройки OMP](https://github.com/narimanisakhanov-creator/omp-settings-ru) &ensp; [MIT](LICENSE)
+## Обратная связь
+
+[Задать вопрос или поделиться раскладкой](https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions) · [Сообщить об ошибке](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) · [Предложить функцию](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=feature.yml)
+
+Обсуждения и обращения публичны. Не публикуй профиль, ключи и переписку. На снимках скрой пути, ветки Git и имена сессий. Об уязвимостях сообщай по [отдельной инструкции](https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/SECURITY.md).
+
+Если Studio пригодилась, можно поставить звезду репозиторию на GitHub.
+
+[Русские настройки OMP](https://github.com/narimanisakhanov-creator/omp-settings-ru) &ensp; [MIT](LICENSE)
 
 Встроенные пресеты основаны на раскладках [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT).

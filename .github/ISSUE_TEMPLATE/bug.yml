@@ -1,29 +1,47 @@
 name: Report a bug / Сообщить об ошибке
-description: A reproducible problem with the editor, installation or layout.
+description: Installation, editor or layout problem / Ошибка установки, редактора или раскладки
 body:
   - type: markdown
     attributes:
-      value: Do not include your configuration, tokens or conversations. Не прикладывай конфиг, ключи или переписку.
+      value: |
+        This issue is public. Omit profiles, backups, credentials and conversations. Hide paths, branches and session names in screenshots.
+
+        Обращение публичное. Не прикладывай профиль, копии, ключи и переписку. На снимках скрой пути, ветки и имена сессий.
+
+        [Security concerns / Уязвимости](https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/SECURITY.md)
   - type: input
     id: version
     attributes:
       label: OMP and Studio versions / Версии OMP и Studio
-      description: Check `omp --version` and `omp plugin list`.
+      description: |
+        `omp --version` · `omp plugin list` — versions only, not the full output / только версии, не весь вывод.
+        If installation failed, give the OMP version and say so. Если установка не удалась, укажи версию OMP и напиши об этом.
     validations:
       required: true
   - type: input
     id: platform
     attributes:
       label: OS, terminal, columns × rows / ОС, терминал и размер окна
+      placeholder: Windows 11, Windows Terminal, 80 × 24
   - type: textarea
     id: steps
     attributes:
       label: Steps and keys / Шаги и клавиши
+      description: |
+        Include the command, preset and keys where applicable. When did it happen — in preview, after Enter or on reopening?
+        Укажи команду, пресет и клавиши, если применимо. Когда возникла ошибка — при просмотре, после Enter или при повторном открытии?
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: Expected and actual result / Что ожидалось и что произошло
+      label: Expected result / Что ожидалось
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result / Что произошло
+      description: Describe what you saw. If an error appeared, include its text without private data. / Опиши, что ты увидел. Если появилась ошибка, добавь её текст без личных данных.
     validations:
       required: true

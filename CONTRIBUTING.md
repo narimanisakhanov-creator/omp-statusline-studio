@@ -1,12 +1,14 @@
 # Как помочь Statusline Studio
 
-Для исправления опечатки можно сразу открыть pull request. Новый сегмент или изменение горячих клавиш лучше сначала обсудить в [Issues](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues). Опиши, что должно появиться в строке и как это будет выглядеть в узком терминале.
+- Задать вопрос или обсудить раскладку можно в [Discussions](https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions).
+- Для нового сегмента или изменения горячих клавиш [предложи функцию](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=feature.yml). Опиши задачу и покажи пример для узкого терминала.
+- Для исправления опечатки можно сразу открыть pull request.
 
 ## Сообщить об ошибке
 
 [Открой форму ошибки](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml). Укажи версии OMP и Studio, ОС, терминал, размер окна и нажатые клавиши. Напиши, чего ожидал и что увидел. Если дело в пресете, уточни, где заметил расхождение: в предпросмотре, после `Enter` или при следующем запуске.
 
-Не прикладывай рабочий профиль и переписку. Для записи экрана используй отдельный профиль и демоданные (`V`). Об уязвимостях сообщай по [отдельной инструкции](SECURITY.md).
+Не публикуй профиль, резервные копии, ключи и переписку. Для записи экрана используй отдельный профиль и демоданные (`V`). Проверь весь кадр: пути, ветки Git и имена сессий могут остаться видны. Об уязвимостях сообщай по [отдельной инструкции](SECURITY.md).
 
 ## Проверить правку
 
@@ -43,7 +45,9 @@ omp --profile studio-dev --no-extensions -e ./index.ts
 <details>
 <summary>English · Contributing</summary>
 
-[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) with the OMP and Studio versions, OS, terminal size, keystrokes and expected versus actual results. Leave out profiles and conversations. For vulnerabilities, use the [security policy](SECURITY.md).
+[Ask a question or share a layout](https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions). To [request a feature](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=feature.yml), describe the task and give an example for a narrow terminal.
+
+[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) with the OMP and Studio versions, OS, terminal size, keystrokes and expected versus actual results. Keep profiles, backups, credentials and conversations private. Check the entire screenshot for paths, Git branches and session names even in Demo mode (`V`). For vulnerabilities, use the [security policy](SECURITY.md).
 
 Branch from `main` in your fork. Use Bun 1.4.4 and OMP 19.6.0 with the commands above. Check that `Esc` discards a preview and that `Space` then `Enter` applies the selected preset. Reopen Studio to verify **Active**. Test UI changes in both languages and a narrow window.
 

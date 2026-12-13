@@ -69,6 +69,17 @@ test("Dev matches OMP at narrow and wide widths, including compaction marks and 
 	}
 });
 
+test("context colors match OMP on both sides of token thresholds in large windows", () => {
+	const row = layout("context_pct");
+	const window = 1_500_000;
+	for (const threshold of [150_000, 270_000, 500_000]) {
+		for (const tokens of [threshold - 1, threshold, threshold + 1]) {
+			const facts = { ...idle, context: { window, tokens, percent: (tokens / window) * 100 } };
+			compare(row, { ...view, facts, shape: "borderless" }, 116);
+		}
+	}
+});
+
 test("both groups use OMP colors, caps, symbols and drop order rather than Studio's palette", () => {
 	const row = layout("model", "path", "git", "pr");
 	row.rightSegments = ["session_name", "context_pct", "cost", "cache_read", "cache_write", "token_total", "token_rate"];

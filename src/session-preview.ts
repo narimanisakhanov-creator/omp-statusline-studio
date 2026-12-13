@@ -177,9 +177,11 @@ function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, f: Stat
 		}
 		case "context_pct": {
 			const pct = c.percent ?? 0;
-			const used = pct * c.window / 100;
-			const s = pct >= 90 || used >= 500_000 ? "error" : pct >= 70 || used >= 270_000 ? "thinkingHigh"
-				: pct >= 50 || used >= 150_000 ? "warning" : "statusLineContext";
+			// Match OMP's contextLevel: converting percentages back to tokens can round down at the boundary.
+			const knownWindow = c.window > 0 && Number.isFinite(c.window);
+			const s = pct >= 90 || (knownWindow && pct >= (500_000 / c.window) * 100) ? "error"
+				: pct >= 70 || (knownWindow && pct >= (270_000 / c.window) * 100) ? "thinkingHigh"
+				: pct >= 50 || (knownWindow && pct >= (150_000 / c.window) * 100) ? "warning" : "statusLineContext";
 			const t = !c.window ? `${formatNumber(c.tokens)}/?` : (c.percent === null ? "" : `${pct.toFixed(1)}%/`) + formatNumber(c.window);
 			const out: LookPiece[] = [{ icon: "context" }, { t, s }];
 			if (f.autoCompact) out.push({ icon: "auto", space: "before", bare: true,

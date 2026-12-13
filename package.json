@@ -1,6 +1,6 @@
 {
   "name": "omp-statusline-studio",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Visual status line editor for Oh My Pi with session previews, per-segment controls, undo and portable presets in English and Russian.",
   "type": "module",
   "private": true,
@@ -10,7 +10,7 @@
   "license": "MIT",
   "author": "narimanisakhanov-creator",
   "repository": { "type": "git", "url": "git+https://github.com/narimanisakhanov-creator/omp-statusline-studio.git" },
-  "homepage": "https://github.com/narimanisakhanov-creator/omp-statusline-studio#readme",
+  "homepage": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/",
   "keywords": ["oh-my-pi", "omp", "omp-extension", "statusline", "terminal", "tui"],
   "files": ["index.ts", "src", "README.en.md", "assets"],
   "scripts": { "test": "bun test", "typecheck": "bun check --no-script" },

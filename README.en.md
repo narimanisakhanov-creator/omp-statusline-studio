@@ -10,28 +10,33 @@
     <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.0"><img src="https://img.shields.io/badge/OMP-19.6.0-5162a5" alt="Tested with OMP 19.6.0"></a>
   </p>
   <p>
+    <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">Website</a> &ensp;
+    <strong><a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/#demo">Try the demo without installing</a></strong> &ensp;
     <a href="#install">Install</a> &ensp;
-    <a href="#create-a-preset">Create a preset</a> &ensp;
-    <a href="#reference">Reference</a> &ensp;
+    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions">Discussions</a> &ensp;
     <a href="README.md">Русский</a>
   </p>
   <img src="assets/presets-en.gif" alt="Comparing Forge and Flow against Orbit, then applying Flow">
 </div>
 
+[Editor screenshot with the Forge preset (PNG)](https://narimanisakhanov-creator.github.io/omp-statusline-studio/forge-en.png)
+
 ## Install
 
-You need OMP and Git. Run in your terminal:
+You'll need Oh My Pi (OMP) and Git. **In your terminal**, add the plugin marketplace and install Studio:
 
 ```sh
 omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json
 omp plugin install omp-statusline-studio@omp-statusline-studio
 ```
 
-In a new OMP session, type **`/statusline en`** and press `Enter`.
+**In a new OMP session**, type `/statusline en` and press `Enter`.
+
+1. Use `↑` `↓` to preview the presets.
+2. Press `Space` to load the selected preset into your draft.
+3. In the main editor, press `Enter` to apply the draft to **your entire profile**, or `Esc` to exit without saving.
 
 ![Typing /statusline en and opening the Presets tab](assets/open-en.gif)
-
-Use `↑` `↓` to preview a preset and `Space` to load it into the draft. `Enter` applies the draft to your entire profile. `Esc` exits without saving.
 
 <details>
 <summary>Which preset should I choose?</summary>
@@ -46,6 +51,8 @@ Use `↑` `↓` to preview a preset and `Space` to load it into the draft. `Ente
 | **Relay** | Subagents, extensions, collaborators and streams |
 
 </details>
+
+[Create a preset](#create-a-preset) · [Compare](#compare-with-your-current-line) · [Edit a segment](#edit-a-segment) · [Manage presets](#manage-presets) · [Reference](#reference)
 
 ## Create a preset
 
@@ -121,7 +128,9 @@ With OMP's Git integration enabled, Studio reads local Git or jj status. It does
 <details>
 <summary>Why does OMP say custom? Why are segments missing?</summary>
 
-OMP calls any user-defined layout `custom`. In Studio, **Active** marks the applied preset. `›` marks the one you're previewing. Project settings can override your profile.
+OMP calls any user-defined layout `custom`. In Studio, **Active** marks the applied preset. `›` marks the one you're previewing.
+
+Studio won't open if the project overrides `statusLine.*`. To edit the profile's status line, start OMP in a directory without those overrides.
 
 Select a hidden segment in **Segments** to see why: limited space, missing data, Git settings or a value already in the gauge.
 
@@ -187,10 +196,18 @@ bun test
 omp --profile studio-dev --no-extensions -e ./index.ts
 ```
 
-When reporting a bug, include OMP and Studio versions, OS, terminal dimensions and keystrokes. Leave out configuration files, credentials and conversations.
+[How to test in a separate profile and open a pull request](https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/CONTRIBUTING.md)
 
 </details>
 
-[Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) &ensp; [Russian settings for OMP](https://github.com/narimanisakhanov-creator/omp-settings-ru) &ensp; [MIT](LICENSE)
+## Feedback
+
+[Ask a question or share a layout](https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions) · [Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) · [Request a feature](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=feature.yml)
+
+Discussions and issues are public. Keep profiles, credentials and conversations private. Hide paths, Git branches and session names in screenshots. For vulnerabilities, follow the [security policy](https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/SECURITY.md).
+
+If Studio helped you, consider starring the repository on GitHub.
+
+[Russian settings for OMP](https://github.com/narimanisakhanov-creator/omp-settings-ru) &ensp; [MIT](LICENSE)
 
 Built-in presets are adapted from [Oh My Pi](https://github.com/can1357/oh-my-pi/tree/v19.6.0) (MIT).
