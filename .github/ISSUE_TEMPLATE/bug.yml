@@ -1,0 +1,29 @@
+name: Report a bug / Сообщить об ошибке
+description: A reproducible problem with the editor, installation or layout.
+body:
+  - type: markdown
+    attributes:
+      value: Do not include your configuration, tokens or conversations. Не прикладывай конфиг, ключи или переписку.
+  - type: input
+    id: version
+    attributes:
+      label: OMP and Studio versions / Версии OMP и Studio
+      description: Check `omp --version` and `omp plugin list`.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS, terminal, columns × rows / ОС, терминал и размер окна
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and keys / Шаги и клавиши
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result / Что ожидалось и что произошло
+    validations:
+      required: true

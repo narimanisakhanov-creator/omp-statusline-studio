@@ -1,0 +1,22 @@
+{
+  "name": "omp-statusline-studio",
+  "version": "1.0.0",
+  "description": "A keyboard-first status line editor for Oh My Pi. Six layouts, live previews and personal presets in English and Russian.",
+  "type": "module",
+  "private": true,
+  "packageManager": "bun@1.4.4",
+  "peerDependencies": { "@oh-my-pi/pi-coding-agent": "19.6.0" },
+  "peerDependenciesMeta": { "@oh-my-pi/pi-coding-agent": { "optional": true } },
+  "license": "MIT",
+  "author": "narimanisakhanov-creator",
+  "repository": { "type": "git", "url": "git+https://github.com/narimanisakhanov-creator/omp-statusline-studio.git" },
+  "homepage": "https://github.com/narimanisakhanov-creator/omp-statusline-studio#readme",
+  "keywords": ["oh-my-pi", "omp", "omp-extension", "statusline", "terminal", "tui"],
+  "files": ["index.ts", "src", "README.ru.md", "assets"],
+  "scripts": { "test": "bun test", "typecheck": "bun check --no-script" },
+  "devDependencies": {
+    "@oh-my-pi/pi-coding-agent": "19.6.0",
+    "@types/bun": "1.4.4"
+  },
+  "omp": { "extensions": ["./index.ts"] }
+}
