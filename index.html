@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Statusline Studio · Edit your OMP status line</title>
+  <meta name="description" content="Move the token count to the right, keep your Git branch on the left and see what fits in a split pane. Start with one of six presets or save your own.">
+  <meta property="og:title" content="Statusline Studio · Edit your OMP status line">
+  <meta property="og:description" content="Move the token count to the right, keep your Git branch on the left and see what fits in a split pane. Start with one of six presets or save your own.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <meta property="og:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/share.jpg">
+  <meta property="og:image:alt" content="Statusline Studio · Oh My Pi">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <link rel="alternate" hreflang="ru" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <link rel="alternate" hreflang="en" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <link rel="icon" href="studio.png">
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="studio.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img alt="" src="studio.png" width="40" height="40">Statusline Studio</div>
+  <nav>
+    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">GitHub</a>
+    <a class="manual" href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.en.md">Docs</a>
+    <a href="ru.html" hreflang="ru" lang="ru">Русский</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <div class="intro">
+      <h1>Edit your OMP status line</h1>
+      <p>Move the token count to the right, keep your Git branch on the left and see what fits in a split pane. Start with one of six presets or save your own.</p>
+      <div class="actions"><a class="primary" href="#install">Install Studio</a><a href="#demo">Watch demo</a></div>
+    </div>
+    <figure>
+      <div class="controls">
+        <div class="presets" role="group" aria-label="Preview presets">
+        <button type="button" data-preset="orbit" aria-pressed="false" data-caption="Model, folder, context and cost" data-alt="OMP editor screenshot: Orbit. Model, folder, context and cost">Orbit</button>
+        <button type="button" data-preset="forge" aria-pressed="true" data-caption="Git branch, changes and pull request" data-alt="OMP editor screenshot: Forge. Git branch, changes and pull request">Forge</button>
+        <button type="button" data-preset="flow" aria-pressed="false" data-caption="Token rate, total tokens and time" data-alt="OMP editor screenshot: Flow. Token rate, total tokens and time">Flow</button>
+        </div>
+        <button type="button" id="expand" aria-haspopup="dialog">Enlarge</button>
+      </div>
+      <img id="screen" src="forge-en.png" alt="OMP editor screenshot: Forge. Git branch, changes and pull request" width="836" height="372" fetchpriority="high">
+      <figcaption id="caption" aria-live="polite">Git branch, changes and pull request</figcaption>
+    </figure>
+  </section>
+  <div class="guide">
+    <section id="demo">
+      <h2>Compare two layouts</h2>
+      <p>Press <kbd>Space</kbd> to load a preset into your draft, then <kbd>B</kbd> to compare. Your current line appears above the draft. Both use the same session snapshot.</p>
+      <video controls playsinline preload="none" width="1200" height="800" src="demo.mp4" poster="preview.jpg" aria-label="Editing the OMP status line" aria-describedby="transcript"><a href="demo.mp4">Open video</a></video>
+      <p id="transcript">Use <kbd>←</kbd> <kbd>→</kbd> to preview narrower panes without resizing the terminal. Watch the token count disappear at 50 columns and return at 80. The recording uses the Russian interface.</p>
+    </section>
+    <section id="install">
+      <h2>Installation</h2>
+      <p>You’ll need Oh My Pi and Git. Run these commands in order in your terminal.</p>
+    <div class="command">
+      <div class="strip"><span>1. Add the catalog</span><span role="status"></span><button type="button" data-copy="cmd0" aria-label="Copy: Add the catalog">Copy</button></div>
+      <pre><code id="cmd0">omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json</code></pre>
+    </div>
+    <div class="command">
+      <div class="strip"><span>2. Install the plugin</span><span role="status"></span><button type="button" data-copy="cmd1" aria-label="Copy: Install the plugin">Copy</button></div>
+      <pre><code id="cmd1">omp plugin install omp-statusline-studio@omp-statusline-studio</code></pre>
+    </div>
+    <div class="command">
+      <div class="strip"><span>3. Open in a new OMP session</span><span role="status"></span><button type="button" data-copy="cmd2" aria-label="Copy: Open in a new OMP session">Copy</button></div>
+      <pre><code id="cmd2">/statusline en</code></pre>
+    </div>
+      <p>In the main editor, <kbd>Enter</kbd> applies the draft to your entire profile. <kbd>Esc</kbd> exits without saving.</p>
+    </section>
+  </div>
+</main>
+<footer>
+  <span>Tested with OMP 19.6.0 · <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">MIT</a></span>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.en.md">Docs</a>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">Like Studio? Star it on GitHub</a>
+</footer>
+<dialog id="zoom" aria-label="Preview presets">
+  <form method="dialog"><button autofocus>Close</button></form>
+  <div><img alt="" width="836" height="372"></div>
+</dialog>
+</body>
+</html>

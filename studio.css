@@ -1,0 +1,102 @@
+:root {
+  color-scheme: dark;
+  --ink: #f3f6f7;
+  --dim: #acb6bd;
+  --mint: #65e9ce;
+  --line: #2b3338;
+  --mono: 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+  background: #090c0e;
+  color: var(--ink);
+  font: 17px/1.55 'Segoe UI', system-ui, sans-serif;
+  scroll-padding-top: 32px;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+body > * { width: min(91%, 1310px); margin-inline: auto }
+button, a { color: inherit; font: inherit; cursor: pointer }
+button { background: none; border: 0; padding: 0 }
+a { text-underline-offset: .24em; text-decoration-color: #687479 }
+a:hover, button:hover { color: var(--mint) }
+:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px }
+img, video { display: block; max-width: 100%; height: auto }
+header, footer, nav, .brand, .actions, .strip, .controls, .presets { display: flex; align-items: center }
+header, footer, .strip, .controls { justify-content: space-between }
+header, footer { padding-block: 21px; font-size: .9rem; gap: 18px }
+header { border-bottom: 1px solid var(--line) }
+.brand { font-size: 1.15rem; font-weight: 680; letter-spacing: -.04em; gap: 8px; white-space: nowrap }
+.brand img { width: 40px; mix-blend-mode: screen }
+nav { gap: clamp(18px, 3vw, 40px) }
+nav a { text-decoration: none }
+[hreflang] { color: var(--mint); font-family: var(--mono) }
+.hero, .guide { display: grid; align-items: center; gap: clamp(34px, 4vw, 68px) }
+.hero { grid-template-columns: minmax(0, .87fr) minmax(0, 1.55fr); padding-block: clamp(64px, 7.3vw, 106px) }
+h1, h2, p, figure, pre { margin: 0 }
+h1, h2 { font-weight: 650; letter-spacing: -.055em; text-wrap: balance }
+h1 { font-size: clamp(2.6rem, 4.65vw, 4rem); line-height: 1.06 }
+h2 { font-size: clamp(1.75rem, 2.85vw, 2.55rem); line-height: 1.14 }
+p { color: var(--dim); text-wrap: pretty; margin-block: 20px }
+.intro p { font-size: clamp(1rem, 1.3vw, 1.15rem); max-width: 41ch; margin-block: 24px 32px }
+.actions { gap: 24px; flex-wrap: wrap; font-size: .94rem; font-weight: 580 }
+.primary { padding: .8em 1.3em; border-radius: 7px; color: #042720; background: var(--mint); text-decoration: none }
+.primary:hover { color: #031513; background: #99f5e1 }
+.controls, .presets, .strip, figcaption, code, kbd, footer { font-family: var(--mono) }
+.controls { margin-bottom: 14px; gap: 10px; font-size: .88rem }
+.presets { gap: clamp(6px, 1vw, 22px) }
+.presets button { border-bottom: 2px solid transparent; padding: .45em .48em; color: var(--dim) }
+.presets button[aria-pressed=true] { border-color: var(--mint); color: var(--mint) }
+.presets button:hover, #expand:hover { color: white }
+#expand { color: var(--dim); padding-block: 10px; font-size: .88em }
+#screen { width: 100%; border: 1px solid #49545a; border-radius: 9px; box-shadow: 0 23px 65px #0005 }
+figure { min-width: 0 }
+figcaption { font-size: .85rem; margin-top: 15px; color: var(--mint); line-height: 1.45 }
+.guide { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); align-items: start; padding-block: clamp(46px, 5vw, 78px); border-block: 1px solid var(--line) }
+.guide > section { min-width: 0 }
+video { width: 100%; background: black; border-radius: 9px; border: 1px solid var(--line); margin-block: 26px 22px }
+.guide p { max-width: 61ch; font-size: .98rem }
+.guide p:last-child { margin-bottom: 0 }
+kbd { color: var(--ink); background: #1d2326; border: 1px solid #394349; padding: .08em .35em; border-radius: 4px; white-space: nowrap; font-size: .84em }
+.command { background: #101518; border: 1px solid var(--line); border-radius: 8px; margin-block: 14px; overflow: hidden }
+.strip { flex-wrap: wrap; gap: 0 8px; font-size: .85rem; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--dim) }
+.strip [role=status] { font: .78rem 'Segoe UI',system-ui,sans-serif; margin-left: auto; color: var(--ink) }
+.strip button { color: var(--mint); min-height: 42px; margin-left: 4px }
+.strip button:hover { text-decoration: underline; text-underline-offset: .18em }
+pre { padding: 15px 16px 17px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .87rem; line-height: 1.48 }
+code { user-select: all }
+footer { color: var(--dim); flex-wrap: wrap; font-size: .82rem; padding-block: 30px 42px }
+footer a { color: var(--ink) }
+#zoom { background: #090c0e; border: 1px solid #4e5e62; border-radius: 10px; width: min(1220px,96%); padding: 0; color: var(--ink); max-height: 95dvh }
+#zoom::backdrop { background: #050607e8 }
+#zoom form { display: flex; justify-content: end; padding-inline: 16px }
+#zoom button { color: var(--mint); min-height: 48px }
+#zoom div { overflow: auto }
+#zoom img { width: 100%; min-width: 836px; max-width: none }
+@media (max-width: 1100px) {
+  .hero { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr) }
+  .actions { gap: 16px }
+  .guide { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 915px) {
+  body > * { width: min(90%, 770px) }
+  .hero, .guide { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 48px }
+  .intro p { max-width: 60ch; margin-block: 17px 24px }
+  h1 { font-size: clamp(2.28rem, 7.4vw, 3.5rem); max-width: 19ch }
+  header { padding-block: 16px }
+  .guide p { max-width: 68ch }
+}
+@media (max-width: 560px) {
+  .brand { gap: 4px; font-size: 1rem }
+  .brand img { width: 31px }
+  header { gap: 12px }
+  nav { gap: 14px; font-size: .85rem }
+  nav .manual { display: none }
+  .controls { font-size: .82rem }
+  .presets button { padding: 11px 5px }
+  .hero, .guide { padding-block: 38px; gap: 30px }
+  footer { gap: 14px; align-items: start; flex-direction: column }
+  .strip { padding-inline: 12px; font-size: .79rem }
+  .strip button { min-height: 44px }
+  .strip [role=status]:not(:empty) { order: 1; width: 100%; margin-bottom: 8px }
+  pre { font-size: .83rem; padding: 13px }
+  .actions { font-size: .88rem }
+}
+@media (max-width: 364px) { nav a:first-child { display: none } .actions { gap: 14px } }

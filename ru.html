@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Statusline Studio · Настрой строку состояния в OMP</title>
+  <meta name="description" content="Перенеси счётчик токенов вправо, оставь ветку Git слева и проверь, что поместится в узком окне. Выбирай из шести пресетов или сохрани свой.">
+  <meta property="og:title" content="Statusline Studio · Настрой строку состояния в OMP">
+  <meta property="og:description" content="Перенеси счётчик токенов вправо, оставь ветку Git слева и проверь, что поместится в узком окне. Выбирай из шести пресетов или сохрани свой.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <meta property="og:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/share.jpg">
+  <meta property="og:image:alt" content="Statusline Studio · Oh My Pi">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <link rel="alternate" hreflang="ru" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
+  <link rel="alternate" hreflang="en" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
+  <link rel="icon" href="studio.png">
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="studio.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img alt="" src="studio.png" width="40" height="40">Statusline Studio</div>
+  <nav>
+    <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">GitHub</a>
+    <a class="manual" href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.md">Инструкция</a>
+    <a href="index.html" hreflang="en" lang="en">English</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <div class="intro">
+      <h1>Настрой строку состояния в OMP</h1>
+      <p>Перенеси счётчик токенов вправо, оставь ветку Git слева и проверь, что поместится в узком окне. Выбирай из шести пресетов или сохрани свой.</p>
+      <div class="actions"><a class="primary" href="#install">Установить</a><a href="#demo">Смотреть демо</a></div>
+    </div>
+    <figure>
+      <div class="controls">
+        <div class="presets" role="group" aria-label="Пресеты в редакторе">
+        <button type="button" data-preset="orbit" aria-pressed="false" data-caption="Модель, папка, контекст и стоимость" data-alt="Снимок редактора OMP: Orbit. Модель, папка, контекст и стоимость">Orbit</button>
+        <button type="button" data-preset="forge" aria-pressed="true" data-caption="Ветка Git, изменения и пул-реквест" data-alt="Снимок редактора OMP: Forge. Ветка Git, изменения и пул-реквест">Forge</button>
+        <button type="button" data-preset="flow" aria-pressed="false" data-caption="Скорость, счётчик токенов и время" data-alt="Снимок редактора OMP: Flow. Скорость, счётчик токенов и время">Flow</button>
+        </div>
+        <button type="button" id="expand" aria-haspopup="dialog">Увеличить</button>
+      </div>
+      <img id="screen" src="forge-ru.png" alt="Снимок редактора OMP: Forge. Ветка Git, изменения и пул-реквест" width="836" height="372" fetchpriority="high">
+      <figcaption id="caption" aria-live="polite">Ветка Git, изменения и пул-реквест</figcaption>
+    </figure>
+  </section>
+  <div class="guide">
+    <section id="demo">
+      <h2>Сравни две строки</h2>
+      <p>Загрузи пресет в черновик клавишей <kbd>Пробел</kbd> и нажми <kbd>B</kbd>. Сверху будет текущая строка, снизу твой вариант. Обе используют один снимок сессии.</p>
+      <video controls playsinline preload="none" width="1200" height="800" src="demo.mp4" poster="preview.jpg" aria-label="Как настроить строку состояния в OMP" aria-describedby="transcript"><a href="demo.mp4">Открыть видео</a></video>
+      <p id="transcript">Стрелками <kbd>←</kbd> <kbd>→</kbd> проверь меньшую ширину, не меняя размер терминала. В ролике видно, как на 50 колонках счётчик исчезает, а на 80 возвращается.</p>
+    </section>
+    <section id="install">
+      <h2>Установка</h2>
+      <p>Понадобятся Oh My Pi и Git. Выполни команды по очереди в терминале.</p>
+    <div class="command">
+      <div class="strip"><span>1. Добавь каталог</span><span role="status"></span><button type="button" data-copy="cmd0" aria-label="Копировать: Добавь каталог">Копировать</button></div>
+      <pre><code id="cmd0">omp plugin marketplace add https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest/download/marketplace.json</code></pre>
+    </div>
+    <div class="command">
+      <div class="strip"><span>2. Установи плагин</span><span role="status"></span><button type="button" data-copy="cmd1" aria-label="Копировать: Установи плагин">Копировать</button></div>
+      <pre><code id="cmd1">omp plugin install omp-statusline-studio@omp-statusline-studio</code></pre>
+    </div>
+    <div class="command">
+      <div class="strip"><span>3. Открой в новой сессии OMP</span><span role="status"></span><button type="button" data-copy="cmd2" aria-label="Копировать: Открой в новой сессии OMP">Копировать</button></div>
+      <pre><code id="cmd2">/statusline ru</code></pre>
+    </div>
+      <p>В главном окне редактора <kbd>Enter</kbd> применит черновик ко всему профилю. <kbd>Esc</kbd> закроет редактор без сохранения.</p>
+    </section>
+  </div>
+</main>
+<footer>
+  <span>Проверено с OMP 19.6.0 · <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">MIT</a></span>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.md">Инструкция</a>
+  <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio">Нравится Studio? Поставь звезду на GitHub</a>
+</footer>
+<dialog id="zoom" aria-label="Пресеты в редакторе">
+  <form method="dialog"><button autofocus>Закрыть</button></form>
+  <div><img alt="" width="836" height="372"></div>
+</dialog>
+</body>
+</html>
