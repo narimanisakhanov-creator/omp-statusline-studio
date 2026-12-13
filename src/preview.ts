@@ -1,4 +1,6 @@
 import { clip, width, type Lang, type Layout, type Segment } from "./model.ts";
+import { sessionPreview } from "./session-preview.ts";
+import type { SessionView } from "./session.ts";
 
 const mint = "89;223;188";
 const lavender = "182;161;255";
@@ -15,7 +17,7 @@ function paint(text: string, color: string): string {
 }
 
 // A fictional session: 48k of 128k context, 24k cache reads and 6k writes.
-export function preview(layout: Layout, columns: number, lang: Lang): string {
+export function preview(layout: Layout, columns: number, lang: Lang, session?: SessionView): string {
 	if (columns <= 0) return "";
 	const ru = lang === "ru";
 	const { model, path, git, time, pi, usage } = layout.segmentOptions;
@@ -86,6 +88,10 @@ export function preview(layout: Layout, columns: number, lang: Lang): string {
 		}
 	}
 
+	if (session) return sessionPreview(layout, columns, lang, session, id => {
+		const sample = segment(id);
+		return sample ? paint("~", muted) + sample : "";
+	});
 	const left = layout.leftSegments.map(segment).filter(Boolean).join(divider);
 	const right = layout.rightSegments.map(segment).filter(Boolean).join(divider);
 	const leftWidth = width(left);

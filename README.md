@@ -21,6 +21,16 @@ Start a new interactive `omp` session and type **`/statusline`**. Use `/statusli
 
 **Try it:** highlight **Focus** with the arrows. Press **Space** to load it into the draft. Press **Tab** to edit the segments, or **Enter** to apply the draft across the active profile. **Esc** exits without writing. Highlighting a row alone never loads it.
 
+## Which preset is in use?
+
+**Active** marks the applied layout. `›` highlights a candidate. **Space** loads it, **Enter** applies the draft. The confirmation names the applied preset or says “custom layout” for an unsaved variation.
+
+Studio opens on the active preset. It recognizes existing 1.0 layouts by comparing them with OMP’s settings. If multiple personal presets match, choose one and press **Space → Enter** once. OMP still calls the result `custom`. Studio never reapplies a remembered name over changed settings.
+
+**Session** uses the model, context, token counts, cache and background tasks at the time you open Studio. `~` marks sample values for other segments. Press **V** to switch to demo data. For truncated names try **Style → Model width** or **Model display → ID**. The provider toggle controls a `provider/` prefix, not words in the display name. Compact thinking puts a glyph before the model name.
+
+**Style → End → Zero counters**: press **Space → Enter** to show zeros below the composer. This profile preference is off by default. It covers enabled input, output, total tokens, cache reads and writes, idle throughput and background agent tasks. Nonzero values stay on the native bar. Missing throughput during streaming is not reported as zero. Restoring the original layout with **R** also turns off the extra row.
+
 ## Six starting points
 
 ![Examples of the six presets rendered with the same sample data](assets/presets.png)
@@ -34,7 +44,7 @@ Start a new interactive `omp` session and type **`/statusline`**. Use `/statusli
 | **Ledger** | Checking spend, account limits and cache activity. |
 | **Relay** | Following subagents, extension status, collaboration and streams. |
 
-Previews update on every edit using fictional data. The images here are renders of the editor and its samples, not a live account. OMP may hide inactive counters, abbreviate long fields or move badges. The center gauge is specific to the box composer. Powerline separators on the final bar depend on the terminal font and composer shape.
+The illustrations use demo data. Previews update on each edit. In `band` and `box`, the embedded gauge places the percentage at the fill boundary and the window size near its right edge. OMP may hide fields or add markers depending on the theme, font and available space.
 
 ## Keyboard
 
@@ -48,6 +58,7 @@ Previews update on every edit using fictional data. The images here are renders 
 | `S` | Name the current draft. Press `Enter` to finish the name. |
 | `D` / `Delete` | Remove a personal preset. Deletion and overwriting require `Space` to confirm. |
 | `L` | Switch English / Russian. |
+| `V` | Switch between the session snapshot and demo data. |
 | `Enter` | Apply the **draft**, personal library and language to this profile. |
 | `Esc` | Close a prompt or discard the draft and exit. |
 | `R` | Request the original layout back, then confirm in OMP. |
@@ -58,7 +69,7 @@ Choose from 29 native segments, seven separators and four gauge styles. The edit
 
 - Opening Studio and browsing are read-only. Apply writes only `statusLine.*` through OMP’s settings registry and selects `custom`. It does not replace your composer, theme or model. If a project, overlay or runtime setting controls the status line, open Studio without that override.
 - `statusline-studio.json` in the directory printed by `omp config path` holds personal presets, language and the status line from **before the first Apply**. `R` restores that baseline, including which keys were unset. It keeps saved presets, not unsaved drafts. This is not a rolling undo history.
-- Studio does not send telemetry, read conversation history or call a model. Each release includes a `marketplace.json` pinned to a Git tag and full commit SHA, a `.tgz` and `SHA256SUMS`.
+- The applied name and zero-counter preference live in `statusline-studio.json`. Throughput uses the last assistant reply’s output count and duration, not message content. No telemetry or model calls. Each release includes a `marketplace.json` pinned to a Git tag and full commit SHA, a `.tgz` and `SHA256SUMS`.
 
 ## Update or remove
 

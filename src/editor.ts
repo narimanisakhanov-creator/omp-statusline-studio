@@ -2,12 +2,36 @@ import {
 	clip, gauges, segments, separators, validName, width,
 	type Lang, type Layout, type Preset, type Segment, type Side,
 } from "./model.ts";
+import { isDeepStrictEqual as equal } from "node:util";
 import { builtins } from "./presets.ts";
 import { preview } from "./preview.ts";
+import type { SessionView } from "./session.ts";
+import { zeroLine } from "./zeros.ts";
+
+interface Preferences {
+	activePreset?: string;
+	showZeros?: boolean;
+	session?: SessionView;
+}
+
+// v1.0 stored only layouts. Never trust a stale name or guess between identical aliases.
+function matchingPreset(layout: Layout, saved: Preset[], preferred?: string): Preset | undefined {
+	if (preferred) {
+		const named = saved.find(p => p.name === preferred) ?? builtins.find(p => p.name === preferred);
+		if (named && equal(named.layout, layout)) return named;
+	}
+	let match: Preset | undefined;
+	for (const preset of saved) {
+		if (!equal(preset.layout, layout)) continue;
+		if (match) return;
+		match = preset;
+	}
+	return match ?? builtins.find(p => equal(p.layout, layout));
+}
 
 export type Action =
 	| { type: "cancel" }
-	| { type: "apply"; layout: Layout; presets: Preset[]; lang: Lang }
+	| { type: "apply"; layout: Layout; presets: Preset[]; lang: Lang; activePreset?: string; showZeros: boolean }
 	| { type: "restore" };
 
 type Words = readonly [ru: string, en: string];
@@ -31,7 +55,7 @@ const controls: Record<string, string> = {
 	"\x1b": "escape", "\r": "enter", "\n": "enter", "\t": "tab", "\b": "backspace", "\x7f": "backspace",
 };
 const kittyKeys = ["escape", "enter", "tab", "backspace", "insert", "delete", "left", "right", "up", "down", "pageUp", "pageDown", "home", "end"];
-const shortcuts: Record<string, string> = { д: "l", ы: "s", в: "d", к: "r", "=": "+" };
+const shortcuts: Record<string, string> = { д: "l", ы: "s", в: "d", к: "r", м: "v", "=": "+" };
 
 // Keep text separate from shortcuts: a Cyrillic name must survive the keyboard mapping.
 function decode(raw: string): { key: string; text?: string } | undefined {
@@ -157,16 +181,29 @@ export class Editor {
 	private page = 5;
 	private dialog?: Dialog;
 	private notice?: Words;
+	private readonly active?: Preset;
+	private preferred?: string;
+	private showZeros: boolean;
+	private readonly session?: SessionView;
+	private demo = false;
 
-	constructor(current: Layout, saved: Preset[], private language: Lang, private readonly canRestore: boolean) {
+	constructor(current: Layout, saved: Preset[], private language: Lang, private readonly canRestore: boolean, options: Preferences = {}) {
 		this.draft = structuredClone(current);
 		this.saved = saved.slice();
+		this.showZeros = options.showZeros ?? false;
+		this.session = options.session;
+		this.active = matchingPreset(current, saved, options.activePreset);
+		if (this.active) {
+			this.preferred = this.active.name;
+			const personal = saved.indexOf(this.active);
+			this.cursor.presets = personal >= 0 ? builtins.length + personal : builtins.findIndex(p => p === this.active);
+		}
 		this.arrange();
 	}
 
 	private get count(): number {
 		if (this.tab === "presets") return builtins.length + this.saved.length;
-		return this.tab === "segments" ? ids.length : settings.length;
+		return this.tab === "segments" ? ids.length : settings.length + 1;
 	}
 
 	private preset(index: number): Preset {
@@ -209,6 +246,7 @@ export class Editor {
 
 	private store(name: string, index: number) {
 		this.saved[index] = { name, layout: structuredClone(this.draft) };
+		this.preferred = name;
 		this.cursor.presets = builtins.length + index;
 		this.notice = ["Пресет сохранён в черновике", "Preset staged"];
 		this.dialog = undefined;
@@ -268,7 +306,11 @@ export class Editor {
 		const index = this.cursor[tab];
 		switch (key) {
 			case "escape": return { type: "cancel" };
-			case "enter": return { type: "apply", layout: this.draft, presets: this.saved, lang: this.language };
+			case "enter": return {
+				type: "apply", layout: this.draft, presets: this.saved, lang: this.language, showZeros: this.showZeros,
+				activePreset: matchingPreset(this.draft, this.saved, this.preferred)?.name,
+			};
+			case "v": if (this.session) this.demo = !this.demo; return;
 			case "r": return this.canRestore ? { type: "restore" } : undefined;
 			case "l": this.language = this.language === "ru" ? "en" : "ru"; return;
 			case "s": this.dialog = { kind: "name", text: "" }; return;
@@ -285,9 +327,13 @@ export class Editor {
 		}
 		if (tab === "segments") this.editSegment(key);
 		else if (tab === "style") {
-			if (key === "left" || key === "right" || key === " ") settings[index]!.change(this.draft, key === "left" ? -1 : 1);
+			if (key !== "left" && key !== "right" && key !== " ") return;
+			if (index === settings.length) this.showZeros = !this.showZeros;
+			else settings[index]!.change(this.draft, key === "left" ? -1 : 1);
 		} else if (key === " ") {
-			this.draft = structuredClone(this.preset(index).layout);
+			const selected = this.preset(index);
+			this.preferred = selected.name;
+			this.draft = structuredClone(selected.layout);
 			this.arrange();
 			this.notice = ["Пресет загружен", "Preset loaded"];
 		} else if ((key === "d" || key === "delete") && index >= builtins.length) {
@@ -321,9 +367,11 @@ export class Editor {
 		const footer: string[] = [];
 		const position = this.cursor[this.tab];
 		const dialog = this.dialog;
+		const session = this.demo ? undefined : this.session;
 		if (rows >= 11) {
-			const title = `${mint("╱╱")} ${white("OMP Statusline Studio")}`;
-			header.push(dialog ? title : pair(title, hint(t("L/Д", "L"), t("RU → EN", "EN → RU"))));
+			const title = `${mint("╱╱")} ${white(this.session && !wide ? "Studio" : "OMP Statusline Studio")}`;
+			const view = this.session ? hint(t("V/М", "V"), session ? t("Сессия", "Session") : t("Демо", "Demo")) + "   " : "";
+			header.push(dialog ? title : pair(title, view + hint(t("L/Д", "L"), t("RU → EN", "EN → RU"))));
 		}
 		if (!dialog && rows >= 10) {
 			const labels = ru ? ["Пресеты", "Состав", "Стиль"] : ["Presets", "Segments", "Style"];
@@ -334,9 +382,15 @@ export class Editor {
 		if (rows >= 20) header.push("");
 		const l = this.draft.leftSegments.length, r = this.draft.rightSegments.length;
 		const counts = t(`${l} слева   ${r} справа`, `${l} left   ${r} right`);
-		header.push(rule(mint(t("Черновик", "Draft")), this.notice ? warm(this.notice[lang]) : muted(counts)));
-		const empty = t("Пустая строка", "Empty status line");
-		header.push(preview(this.draft, n, this.language) || muted(empty));
+		const draft = matchingPreset(this.draft, this.saved, this.preferred);
+		const draftName = draft ? ` · ${draft.name}` : "";
+		header.push(rule(mint(t("Черновик", "Draft") + clip(draftName, Math.max(0, n - 28))), this.notice ? warm(this.notice[lang]) : muted(counts)));
+		const empty = session ? t("Нет данных в сессии", "No session data") : t("Пустая строка", "Empty status line");
+		header.push(preview(this.draft, n, this.language, session) || muted(empty));
+		if (session && this.showZeros && rows >= 15) {
+			const zeros = zeroLine(this.draft, session, this.language);
+			if (zeros) header.push(muted(zeros));
+		}
 
 		if (dialog) {
 			const naming = dialog.kind === "name";
@@ -362,7 +416,7 @@ export class Editor {
 			if (this.tab === "presets") {
 				const selected = this.preset(position);
 				header.push(rule(lavender(t("Просмотр", "Preview")), lavender(selected.name)));
-				header.push(preview(selected.layout, n, this.language) || muted(empty));
+				header.push(preview(selected.layout, n, this.language, session) || muted(empty));
 				if (!wide) header.push(lavender(this.description(position)));
 				const remove = position >= builtins.length ? `   ${hint(t("D/В", "D"), t("Удалить", "Delete"))}` : "";
 				footer.push(`${pick}   ${hint("Space", t("В черновик", "Load into draft"))}${remove}`);
@@ -386,9 +440,14 @@ export class Editor {
 				const pointer = focused ? mint("› ") : "  ";
 				const ink = focused ? mint : white;
 				if (this.tab === "presets") {
-					const name = pointer + ink(this.preset(i).name);
-					if (wide) body.push(pad(name, 36) + (focused ? lavender : muted)(this.description(i)));
-					else body.push(i < builtins.length ? name : pair(name, muted(t("Свой", "Personal"))));
+					const preset = this.preset(i);
+					const name = pointer + ink(preset.name);
+					const active = preset === this.active;
+					const mark = mint(t("Активен", "Active"));
+					if (wide) {
+						const row = pad(name, 36) + (focused ? lavender : muted)(this.description(i));
+						body.push(active ? pair(row + "  ", mark) : row);
+					} else body.push(active ? pair(name, mark) : i < builtins.length ? name : pair(name, muted(t("Свой", "Personal"))));
 				} else if (this.tab === "segments") {
 					const id = this.order[i]!;
 					const side = this.side(i);
@@ -398,9 +457,10 @@ export class Editor {
 					const info = side === "leftSegments" ? `${t("Слева", "Left")}  ${i + 1}/${l}` : `${t("Справа", "Right")}  ${i + 1 - l}/${r}`;
 					body.push(pair(wide ? pad(name, 36) + muted(id) : name, side ? ink(info) : muted(t("Выкл", "Off"))));
 				} else {
-					const field = settings[i]!;
-					const value = field.value(this.draft, lang);
-					body.push(pair(pointer + ink(field.label[lang]), focused ? mint(`‹ ${value} ›`) : muted(`${value}  `)));
+					const field = settings[i];
+					const label = field ? field.label[lang] : t("Нулевые счётчики", "Zero counters");
+					const value = field ? field.value(this.draft, lang) : this.showZeros ? t("Вкл", "On") : t("Выкл", "Off");
+					body.push(pair(pointer + ink(label), focused ? mint(`‹ ${value} ›`) : muted(`${value}  `)));
 				}
 			}
 		}

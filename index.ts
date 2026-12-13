@@ -3,8 +3,10 @@ import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
 import { join } from "node:path";
 import { isDeepStrictEqual as equal } from "node:util";
 import { Editor, type Action } from "./src/editor.ts";
-import { applyDraft, fields, initialDraft, readLibrary, saveLibrary, validate, type Snapshot } from "./src/storage.ts";
+import { applyDraft, fields, initialDraft, readLibrary, saveLibrary, validate, type Library, type Snapshot } from "./src/storage.ts";
 import type { Lang } from "./src/model.ts";
+import { sessionView } from "./src/session.ts";
+import { createZeroWidget } from "./src/zeros.ts";
 
 function settingsAdapter(api: ExtensionAPI, lang: Lang) {
 	const scope = api.pi.settings;
@@ -57,6 +59,18 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang) {
 }
 
 export default function statuslineStudio(api: ExtensionAPI) {
+	const file = join(api.pi.settings.getAgentDir(), "statusline-studio.json");
+	const updateZeros = createZeroWidget(api, () => {
+		try {
+			const library = readLibrary(file);
+			if (!library?.showZeros) return;
+			const current = settingsAdapter(api, library.lang).snapshot();
+			return { layout: initialDraft(current), lang: library.lang };
+		} catch (error) {
+			// A damaged file or a project override must not prevent starting OMP.
+			api.logger.warn("Statusline Studio: zero counters unavailable", { error: String(error) });
+		}
+	});
 	api.registerCommand("statusline", {
 		description: "Statusline Studio · Edit layouts and presets / Настроить строку состояния [ru|en]",
 		async handler(args, ctx) {
@@ -67,12 +81,14 @@ export default function statuslineStudio(api: ExtensionAPI) {
 				return;
 			}
 			try {
-				const file = join(api.pi.settings.getAgentDir(), "statusline-studio.json");
 				const library = readLibrary(file);
 				const lang = requested || library?.lang || (Intl.DateTimeFormat().resolvedOptions().locale.startsWith("ru") ? "ru" : "en");
 				const host = settingsAdapter(api, lang);
 				const before = host.snapshot();
-				const editor = new Editor(initialDraft(before), library?.presets ?? [], lang, !!library);
+				const editor = new Editor(initialDraft(before), library?.presets ?? [], lang, !!library, {
+					activePreset: library?.activePreset, showZeros: library?.showZeros,
+					session: sessionView(api, ctx),
+				});
 				const action = await ctx.ui.custom<Action>((ui, _theme, _keys, done) => ({
 					render: (columns: number) => editor.render(columns, ui.size().rows),
 					handleInput(data: string) {
@@ -90,15 +106,29 @@ export default function statuslineStudio(api: ExtensionAPI) {
 				if (!equal(before, host.snapshot()) || !equal(library, readLibrary(file))) {
 					throw new Error(ru ? "Настройки изменились. Открой /statusline заново." : "Settings changed. Reopen /statusline.");
 				}
-				if (action.type === "restore") {
-					await host.write(library!.original, before);
-					ctx.ui.notify(ru ? "Исходная строка восстановлена" : "Original status line restored", "info");
-				} else {
-					const target = applyDraft(before, action.layout);
-					// Store recovery data before changing OMP. A failed config save still leaves the backup accessible.
-					saveLibrary(file, library, { version: 1, original: library?.original ?? before, lang: action.lang, presets: action.presets });
+				const restoring = action.type === "restore";
+				const target = restoring ? library!.original : applyDraft(before, action.layout);
+				const next: Library = {
+					version: 1, original: library?.original ?? before,
+					lang: restoring ? library!.lang : action.lang,
+					presets: restoring ? library!.presets : action.presets,
+					...(!restoring && action.activePreset ? { activePreset: action.activePreset } : {}),
+					...(!restoring && action.showZeros ? { showZeros: true } : {}),
+				};
+				const changed = !equal(library, next);
+				// Preserve the first backup before mutating OMP. Roll metadata back on a failed flush.
+				if (changed) saveLibrary(file, library, next);
+				try {
 					await host.write(target, before);
-					ctx.ui.notify(ru ? "Строка профиля сохранена" : "Profile status line saved", "info");
+				} catch (error) {
+					if (changed) saveLibrary(file, next, library ?? { version: 1, original: before, lang, presets: [] });
+					throw error;
+				}
+				updateZeros(ctx, next.showZeros ? { layout: initialDraft(target), lang: next.lang } : undefined);
+				if (restoring) ctx.ui.notify(ru ? "Исходная строка восстановлена" : "Original status line restored", "info");
+				else {
+					const name = next.activePreset ?? (ru ? "своя раскладка" : "custom layout");
+					ctx.ui.notify(ru ? `Строка профиля: ${name}` : `Profile status line: ${name}`, "info");
 				}
 			} catch (error) {
 				ctx.ui.notify(`Statusline Studio: ${error instanceof Error ? error.message : String(error)}`, "error");

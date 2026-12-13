@@ -57,6 +57,21 @@ test("stale windows cannot replace newer presets; malformed data is never overwr
 	} finally { rmSync(dir, { recursive: true }); }
 });
 
+test("v1 profile upgrades keep original and presets and reject unsafe display metadata", () => {
+	const dir = mkdtempSync(join(tmpdir(), "studio-test-"));
+	try {
+		const file = join(dir, "library.json");
+		const old = { version: 1 as const, original: original(), lang: "ru" as const, presets: [{ name: "Dev", layout: baseLayout() }] };
+		writeFileSync(file, JSON.stringify(old));
+		const next = { ...old, activePreset: "Dev", showZeros: true };
+		saveLibrary(file, readLibrary(file), next);
+		expect(readLibrary(file)).toEqual(next);
+		expect(() => saveLibrary(file, next, { ...next, activePreset: "bad\x1b[2J" })).toThrow();
+		writeFileSync(file, JSON.stringify({ ...next, showZeros: "false" }));
+		expect(() => readLibrary(file)).toThrow();
+	} finally { rmSync(dir, { recursive: true }); }
+});
+
 test("clipping keeps terminal colors contained and wide graphemes whole", () => {
 	const line = clip("\x1b[36m红茶abc\x1b[0m", 4);
 	expect(width(line)).toBeLessThanOrEqual(4);

@@ -19,7 +19,14 @@ export type Values = Layout & { preset: keyof typeof native | "custom" };
 export type Field = keyof Values;
 export const fields = [...Object.keys(standard), "preset"] as Field[];
 export interface Snapshot { values: Values; assigned: Field[] }
-export interface Library { version: 1; lang: Lang; presets: Preset[]; original: Snapshot }
+export interface Library {
+	version: 1;
+	lang: Lang;
+	presets: Preset[];
+	original: Snapshot;
+	activePreset?: string;
+	showZeros?: boolean;
+}
 
 export function initialDraft({ values }: Snapshot): Layout {
 	const { preset, ...draft } = structuredClone(values);
@@ -82,6 +89,8 @@ export function validate(snapshot: unknown): asserts snapshot is Snapshot {
 function checkLibrary(data: Library) {
 	guard(record(data) && data.version === 1 && (data.lang === "ru" || data.lang === "en"));
 	validate(data.original);
+	guard(data.activePreset === undefined || (typeof data.activePreset === "string" && validName(data.activePreset)));
+	guard(data.showZeros === undefined || typeof data.showZeros === "boolean");
 	guard(Array.isArray(data.presets) && data.presets.length <= 100);
 	for (const p of data.presets) {
 		guard(record(p) && typeof p.name === "string" && validName(p.name));

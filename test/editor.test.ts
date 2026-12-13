@@ -43,6 +43,76 @@ function personal(): Preset {
 	return { name: "My night", layout: { ...layout(), leftSegments: ["git"], rightSegments: [] } };
 }
 
+test("a legacy custom line opens on its matching personal preset, separate from the cursor", () => {
+	const dev = { name: "Dev", layout: layout() };
+	const editor = new Editor(layout(), [personal(), dev], "ru", true);
+	expect(screen(editor, 50, 15)).toMatch(/› Dev[^\n]*Активен/);
+	keys(editor, "\x1b[A");
+	const moved = screen(editor, 100, 28);
+	expect(moved).toContain("› My night");
+	expect(moved).toMatch(/ Dev[^\n]*Активен/);
+	expect(apply(editor).activePreset).toBe("Dev");
+	keys(editor, " ");
+	expect(apply(editor).activePreset).toBe("My night");
+	expect(screen(editor, 100, 28)).toMatch(/ Dev[^\n]*Активен/);
+});
+
+test("identical aliases remember the explicitly loaded name, not the last row visited", () => {
+	const presets = ["Work", "Dev"].map(name => ({ name, layout: layout() }));
+	const ambiguous = new Editor(layout(), presets, "en", true);
+	expect(screen(ambiguous, 100, 28)).not.toContain("Active");
+	keys(ambiguous, end, " ", "\x1b[H");
+	const chosen = apply(ambiguous);
+	expect(chosen.activePreset).toBe("Dev");
+	const reopened = new Editor(chosen.layout, chosen.presets, "en", true, chosen);
+	expect(screen(reopened, 50, 15)).toMatch(/› Dev[^\n]*Active/);
+	keys(reopened, backTab, right);
+	expect(apply(reopened).activePreset).toBeUndefined();
+	keys(reopened, left);
+	expect(apply(reopened).activePreset).toBe("Dev");
+});
+
+test("stale names and deleted presets never mark a different layout as applied", () => {
+	const dev = { name: "Dev", layout: layout() };
+	const changed = new Editor({ ...layout(), transparent: true }, [dev], "en", true, { activePreset: "Dev" });
+	expect(screen(changed, 100, 28)).not.toContain("Active");
+	expect(apply(changed).activePreset).toBeUndefined();
+	const editor = new Editor(layout(), [dev], "en", true, { activePreset: "Dev" });
+	keys(editor, "d", " ");
+	expect(screen(editor, 100, 28)).not.toContain("Active");
+	expect(apply(editor).activePreset).toBeUndefined();
+});
+
+test("personal copies beat builtin matches until another name is explicitly applied", () => {
+	const focus = builtins[1]!;
+	const saved = [{ name: "Dev", layout: structuredClone(focus.layout) }];
+	const editor = new Editor(focus.layout, saved, "en", true);
+	expect(screen(editor, 100, 28)).toMatch(/› Dev[^\n]*Active/);
+	keys(editor, "\x1b[H", down, " ");
+	const result = apply(editor);
+	expect(result.activePreset).toBe("Focus");
+	const reopened = new Editor(result.layout, saved, "en", true, result);
+	expect(screen(reopened, 100, 28)).toMatch(/› Focus[^\n]*Active/);
+	keys(reopened, "s", ..."Alias", "\r");
+	expect(apply(reopened).activePreset).toBe("Alias");
+});
+
+test("zero readouts are a profile preference, not part of a preset or the native layout", () => {
+	const editor = new Editor(layout(), [{ name: "Dev", layout: layout() }], "ru", true);
+	keys(editor, backTab, end);
+	expect(screen(editor, 50, 15)).toContain("Нулевые счётчики");
+	keys(editor, " ");
+	const result = apply(editor);
+	expect(result.showZeros).toBe(true);
+	expect(result.activePreset).toBe("Dev");
+	expect(result.layout).toEqual(layout());
+	const reopened = new Editor(result.layout, result.presets, "ru", true, result);
+	keys(reopened, backTab, end);
+	expect(screen(reopened, 50, 15)).toMatch(/Нулевые счётчики[^\n]*Вкл/);
+	keys(reopened, left);
+	expect(reopened.input(esc)).toEqual({ type: "cancel" });
+});
+
 test("browsing a personal preset shows both samples but Enter still applies the previous draft", () => {
 	const current = layout();
 	const saved = [personal()];
@@ -53,7 +123,10 @@ test("browsing a personal preset shows both samples but Enter still applies the 
 	expect(view).toContain("Preview");
 	expect(view).toContain(plain(preview(current, 98, "en")).trim());
 	expect(view).toContain(plain(preview(saved[0]!.layout, 98, "en")).trim());
-	expect(apply(editor)).toEqual({ type: "apply", layout: current, presets: saved, lang: "en" });
+	const result = apply(editor);
+	expect(result.layout).toEqual(current);
+	expect(result.presets).toEqual(saved);
+	expect(result.activePreset).toBeUndefined();
 });
 
 test("Space loads a copy; changing its side never edits the saved or built-in source", () => {
