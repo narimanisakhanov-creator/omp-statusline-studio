@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as equal } from "node:util";
 import { baseLayout, gauges, segments, separators, validName, type Lang, type Layout, type Preset, type Segment } from "./model.ts";
 
-// Native preset groups in OMP v19.6.0. Their inactive custom lists are NOT what the user sees.
+// Native preset groups in OMP v19.6.x. Their inactive custom lists are NOT what the user sees.
 const standard = baseLayout();
 const fullLeft: Segment[] = ["pi", "vim", "hostname", "model", "mode", "path", "git", "pr", "subagents"];
 const native = {

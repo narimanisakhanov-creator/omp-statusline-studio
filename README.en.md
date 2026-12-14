@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Latest release"></a>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests on main"></a>
-    <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.0"><img src="https://img.shields.io/badge/OMP-19.6.0-5162a5" alt="Tested with OMP 19.6.0"></a>
+    <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1-5162a5" alt="Tested with OMP 19.6.0 and 19.6.1"></a>
   </p>
   <p>
     <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">Website</a> &ensp;
@@ -138,7 +138,7 @@ For truncated names, open **Segments → Model**, press `E` and check **Model wi
 
 **Style → Zero counters** adds a row below the prompt. **Zero colour** sets its theme colour for the entire profile. Preset exports omit it.
 
-OMP 19.6.0 doesn't support custom colours per segment. Resizing the terminal or changing folders leaves your profile intact.
+OMP 19.6.x doesn't support custom colours per segment. Resizing the terminal or changing folders leaves your profile intact.
 
 </details>
 

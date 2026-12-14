@@ -9,7 +9,7 @@
   <p>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Последний релиз"></a>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml/badge.svg?branch=main" alt="Тесты в main"></a>
-    <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.0"><img src="https://img.shields.io/badge/OMP-19.6.0-5162a5" alt="Проверено на OMP 19.6.0"></a>
+    <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1-5162a5" alt="Проверено на OMP 19.6.0 и 19.6.1"></a>
   </p>
   <p>
     <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">Сайт</a> &ensp;
@@ -140,7 +140,7 @@ OMP называет пользовательскую раскладку `custom
 
 Включи **Стиль → Нулевые счётчики**, чтобы видеть нули под полем ввода. **Цвет нулей** из темы OMP действует на весь профиль и не экспортируется с пресетом.
 
-OMP 19.6.0 не поддерживает произвольные цвета отдельных сегментов. Смена папки и размера окна не меняет профиль.
+OMP 19.6.x не поддерживает произвольные цвета отдельных сегментов. Смена папки и размера окна не меняет профиль.
 
 </details>
 

@@ -15,7 +15,7 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang) {
 	const scope = api.pi.settings;
 	const handles = fields.map(key => {
 		const setting = lookup(`statusLine.${key}`);
-		if (!setting) throw new Error(`Missing statusLine.${key}. Use OMP 19.6.0.`);
+		if (!setting) throw new Error(`Missing statusLine.${key}. Use a supported OMP version (19.6.0 or 19.6.1).`);
 		return { key, setting };
 	});
 
