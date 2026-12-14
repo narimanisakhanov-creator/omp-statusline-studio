@@ -1,3 +1,5 @@
+[![HOL Guard](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dnarimanisakhanov-creator%252Fomp-statusline-studio%26metric%3Drelease)](https://hol.org/registry/plugins/narimanisakhanov-creator%2Fomp-statusline-studio?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=narimanisakhanov-creator%2Fomp-statusline-studio&ref=plugin-author-6fdb66d7)
+
 <div align="center">
   <h1><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/logo.png">
