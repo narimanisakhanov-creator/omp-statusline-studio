@@ -7,6 +7,7 @@ import { assertLayout } from "./storage.ts";
 const maxBytes = 16 * 1024;
 const maxPerSide = 64;
 const utf8 = new TextDecoder("utf-8", { fatal: true });
+const filenameOrder = new Intl.Collator("en", { numeric: true });
 
 // Storage also accepts OMP snapshots. A portable layout has no preset selector
 // and each section supports only its own options, even for boolean values.
@@ -96,7 +97,7 @@ export function presetExchange(agentDir: string) {
 				if (!safeFilename(name)) return false;
 				const file = lstatSync(join(folder, name), { throwIfNoEntry: false });
 				return regular(file) && file.size > 0 && file.size <= maxBytes;
-			}).sort();
+			}).sort((a, b) => filenameOrder.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0));
 		},
 		read(filename: string): Preset {
 			check(safeFilename(filename) && ready());

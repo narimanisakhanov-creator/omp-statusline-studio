@@ -58,6 +58,17 @@ test("repeated exports never replace an existing file or another export", () => 
 	});
 });
 
+test("import lists filenames numerically with string order for ties", () => {
+	profile((agentDir, folder) => {
+		mkdirSync(folder);
+		const json = JSON.stringify({ version: 1, name: "Поток", layout: baseLayout() });
+		for (const name of ["вариант 10.json", "вариант 2.json", "вариант 02.json"]) {
+			writeFileSync(join(folder, name), json);
+		}
+		expect(presetExchange(agentDir).list()).toEqual(["вариант 02.json", "вариант 2.json", "вариант 10.json"]);
+	});
+});
+
 test("import skips empty files and files over 16 KiB but accepts exactly 16 KiB", () => {
 	profile((agentDir, folder) => {
 		const files = presetExchange(agentDir);
