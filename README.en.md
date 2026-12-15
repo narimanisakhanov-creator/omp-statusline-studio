@@ -110,7 +110,7 @@ Locate each profile with `omp config path`. Copy the `.json` from `statusline-pr
 
 - Use a regular file, not a link. File names allow letters, digits, spaces, hyphens and underscores.
 - If a name is taken, Studio exports a separate file or asks for a new name on import.
-- Files contain only the format version, preset name and layout. Files larger than 16 KiB do not appear in the import list. Each side supports up to 64 segments. Version 1.1 libraries need no conversion.
+- Files contain only the format version, preset name and layout. Empty files and files larger than 16 KiB do not appear in the import list. Each side supports up to 64 segments. Version 1.1 libraries need no conversion.
 
 ## Reference
 

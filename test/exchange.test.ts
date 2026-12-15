@@ -58,17 +58,19 @@ test("repeated exports never replace an existing file or another export", () => 
 	});
 });
 
-test("import lists a 16 KiB preset but skips one extra byte", () => {
+test("import skips empty files and files over 16 KiB but accepts exactly 16 KiB", () => {
 	profile((agentDir, folder) => {
 		const files = presetExchange(agentDir);
 		mkdirSync(folder);
 		const preset = { name: "Поток", layout: baseLayout() };
 		const json = JSON.stringify({ version: 1, ...preset });
 		const exact = json + " ".repeat(16 * 1024 - Buffer.byteLength(json));
+		writeFileSync(join(folder, "empty.json"), "");
 		writeFileSync(join(folder, "exact.json"), exact);
 		writeFileSync(join(folder, "large.json"), exact + " ");
 		expect(files.list()).toEqual(["exact.json"]);
 		expect(files.read("exact.json")).toEqual(preset);
+		expect(() => files.read("empty.json")).toThrow();
 		expect(() => files.read("large.json")).toThrow();
 	});
 });
