@@ -6,8 +6,9 @@ import { paintNode, staticEnvironment } from "@oh-my-pi/pi-tui/term/paint";
 import { currentTheme } from "@oh-my-pi/pi-tui/theme/runtime";
 import { loadThemeSync } from "@oh-my-pi/pi-tui/theme/loader";
 import { baseLayout, gauges, separators, type Layout, type Segment } from "../src/model.ts";
-import { preview, visibilityHint } from "../src/preview.ts";
+import { lossSummary, preview, visibilityHint } from "../src/preview.ts";
 import { segmentPanel } from "../src/segment-panel.ts";
+import { Comparison } from "../src/comparison.ts";
 import type { SessionView } from "../src/session.ts";
 
 // The dev SDK ships the TSX source, but its package wildcard resolves .ts only.
@@ -166,6 +167,27 @@ test("a missing slot and identical values on opposite sides never shift the sele
 	}
 });
 
+test("losses identify dropped copies, zero readings, absent data and hidden settings independently", () => {
+	const row = layout("mode", "cost", "cost", "token_in", "cache_hit", "git");
+	row.rightSegments = ["cost"];
+	row.segmentOptions.git = { showBranch: false };
+	const facts = { ...idle, git: { branch: "private", status: null, pr: null }, usage: { ...idle.usage, cost: 0.84, input: 0, cacheWrite: 5 } };
+	const data = { ...view, shape: "borderless", facts };
+	const summary = lossSummary(row, 15, data, 1);
+	expect(summary[0]).toBe("No space: Cost #3");
+	expect(summary).toContain("Zero: Input tokens, Cache hit rate");
+	expect(summary).toContain("No data: Mode");
+	expect(summary).toContain("Settings: Git branch");
+	expect(lossSummary(layout("cache_hit"), 80, view, 0)).toEqual(["Нет данных: Попадания в кеш"]);
+});
+
+test("automatic badges compete for space without requiring configured slots or repeating the badge", () => {
+	const data = { ...view, facts: { ...idle, subagents: 2, jobs: 1 } };
+	expect(lossSummary(layout(), 1, data, 1)).toEqual(["No space: Subagents badge, Jobs badge"]);
+	expect(lossSummary(layout("subagents", "subagents"), 90, data, 1)).toEqual(["One badge: Subagents ×2"]);
+	expect(lossSummary(layout(), 90, data, 1)).toEqual([]);
+});
+
 test("fitting honors powerline caps, the box frame, elastic titles and split bars", () => {
 	const row = layout("cost");
 	row.separator = "powerline";
@@ -182,8 +204,32 @@ test("fitting honors powerline caps, the box frame, elastic titles and split bar
 	row.rightSegments = ["session_name"];
 	const split = { ...data, shape: "rule", facts: { ...data.facts, sessionName: "A long session title" } };
 	expect(visibilityHint(row, 1, 9, split, 1)).toBe("Not enough space");
-	expect(visibilityHint(row, 1, 10, split, 1)).toBeUndefined();
+	expect(visibilityHint(row, 1, 10, split, 1)).toBe("Clipped to fit");
 	expect(visibilityHint(row, 0, 10, split, 1)).toBeUndefined();
+});
+
+test("a rule chip loses part of a fitted title at the two-cell frame boundary", () => {
+	const row = layout();
+	row.rightSegments = ["session_name"];
+	for (const columns of [30, 50, 80, 120, 160]) {
+		const sessionName = "X".repeat(columns - 2);
+		const data = { ...view, shape: "rule", facts: { ...idle, sessionName } };
+		const chip = Bun.stripANSI(preview(row, columns, data)[0]!);
+		expect(chip).toContain("X");
+		expect(chip).not.toContain(sessionName);
+		expect(lossSummary(row, columns, data, 1)).toEqual(["Clipped: Session title"]);
+		expect(visibilityHint(row, 0, columns, data, 0)).toBe("Обрезано по ширине");
+		const state = { layout: row, showZeros: false };
+		const lines = new Comparison().render(columns, 12, 0, "Снимок", state, state,
+			(s, cells) => preview(s.layout, cells, data), (s, cells) => lossSummary(s.layout, cells, data, 0));
+		const text = Bun.stripANSI(lines.join("\n"));
+		expect(text).not.toContain("без потерь");
+		expect(text).toContain("Обрезано:");
+		expect(lossSummary(row, columns + 1, data, 1)).toEqual(["Clipped: Session title"]);
+		expect(lossSummary(row, columns + 2, data, 1)).toEqual([]);
+		expect(Bun.stripANSI(preview(row, columns + 2, data)[0]!)).toContain(sessionName);
+		expect(lossSummary(row, columns - 1, { ...data, shape: "borderless" }, 1)).toEqual(["Clipped: Session title"]);
+	}
 });
 
 test("a short right-hand title lost to the rule's final clip is not reported as visible", () => {

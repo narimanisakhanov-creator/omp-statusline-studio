@@ -34,7 +34,9 @@ omp plugin install omp-statusline-studio@omp-statusline-studio
 
 1. Use `↑` `↓` to preview the presets.
 2. Press `Space` to load the selected preset into your draft.
-3. In the main editor, press `Enter` to apply the draft to **your entire profile**, or `Esc` to exit without saving.
+3. In the main editor, `Enter` applies the **draft**, not the highlighted preset. Layout changes affect your entire profile. Library-only edits leave the status line alone and never turn a native OMP preset into `custom`.
+
+For example, open Studio with **Dev** active. Highlight **Forge** to preview it. Press `Space` to load **Forge** into the draft. Check the name and action next to `Enter` before applying. An asterisk marks unsaved changes.
 
 ![Typing /statusline en and opening the Presets tab](assets/open-en.gif)
 
@@ -67,9 +69,10 @@ omp plugin install omp-statusline-studio@omp-statusline-studio
 
 Press `B`. The top line shows your profile when Studio opened. The bottom line shows your draft. Both use the same snapshot. To compare a preset, load it with `Space` first.
 
-- `←` `→` switch between the current width and narrower previews (50, 80 or 120 columns).
+- `←` `→` switch between the current width and 30, 50, 80, 120 or 160 cells. Wider sizes are estimates; the preview never extends beyond your terminal. Resizing does not change your profile.
+- If part of Dev is missing, check the reasons in the comparison: too little space, a zero value, missing data, a disabled setting, a value already shown in the bar, a duplicate or a badge.
 - `↑` `↓` scroll changes. `V` switches modes. `F5` refreshes the snapshot.
-- `Esc` or `B` returns to the editor. `Enter` never applies changes here.
+- `Esc`, `B` or `Enter` returns to the editor without applying anything.
 
 ## Edit a segment
 
@@ -97,7 +100,7 @@ Press `M` in **Presets** to open **Actions**. These shortcuts also work in the l
 
 `S` creates a preset from your **draft**, not the selected row. To replace a personal preset, enter its name and confirm with `Space`.
 
-Load a copied or imported preset with `Space`. In the main editor, `Enter` saves the library and applies the draft. `Esc` discards edits but keeps exported files.
+Load a copied or imported preset with `Space`. `Esc` exits immediately when nothing has changed. Otherwise use `↑` `↓` and `Enter` to keep editing (the default), save the draft as a preset without applying it, or explicitly discard changes. If only the library changed, you can save it and exit. `Esc` in this dialog resumes editing with your undo history intact. Exported files stay on disk.
 
 `Z` undoes a change. `Y` redoes it. Studio keeps the last 64 changes until you exit. Edits in one panel count as one change.
 
@@ -128,7 +131,7 @@ With OMP's Git integration enabled, Studio reads local Git or jj status. It does
 <details>
 <summary>Why does OMP say custom? Why are segments missing?</summary>
 
-OMP calls any user-defined layout `custom`. In Studio, **Active** marks the applied preset. `›` marks the one you're previewing.
+OMP calls a user-defined layout `custom`. Studio shows the profile as it was when you opened the editor. `›` marks the preset you're previewing. Matching layouts do not imply that every segment is visible. If several names match, Studio won't guess between them.
 
 Studio won't open if the project overrides `statusLine.*`. To edit the profile's status line, start OMP in a directory without those overrides.
 
@@ -149,7 +152,9 @@ Studio changes only `statusLine.*` in OMP. No telemetry or model calls.
 
 `statusline-studio.json` stores presets, the active preset name, language, zero-counter settings and original line. Find it with `omp config path`. Limits: 100 presets, 32 characters per name. Names are case-insensitive.
 
-**Restore your line.** Press `R` to restore the line you had before you first applied a draft.
+If another window changed the library, Studio won't overwrite it. Dismiss the error, name your draft with `S` and export it with `X` before reopening the editor.
+
+**Restore your line.** Press `R` to restore the line you had when Studio first saved your library.
 
 - `Space` confirms, hides the extra row and discards unsaved edits. Saved presets stay.
 - `Esc` cancels and keeps your draft and undo history.

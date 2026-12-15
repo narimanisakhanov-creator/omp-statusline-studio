@@ -17,11 +17,6 @@ export interface LineState {
 	zeroColor?: ZeroColor;
 }
 
-// A virtual viewport can narrow the painter, never stretch it beyond the host.
-function comparisonWidths(columns: number) {
-	return [columns, ...[50, 80, 120].filter(w => w < columns)];
-}
-
 function differences(before: LineState, after: LineState, lang: 0 | 1): string[] {
 	const a = before.layout, b = after.layout;
 	const lines: string[] = [];
@@ -51,6 +46,7 @@ export class Comparison {
 	private requested?: number;
 	private offset = 0;
 	private last = 0;
+	private source?: string;
 	private changes?: { lang: 0 | 1; lines: string[] };
 
 	input(key: string) {
@@ -60,29 +56,63 @@ export class Comparison {
 			const n = this.widths.length;
 			const index = (Math.max(0, i) + (key === "right" ? 1 : -1) + n) % n;
 			this.requested = index ? this.widths[index] : undefined;
+			this.offset = 0;
 		}
 	}
 
 	render(columns: number, rows: number, lang: 0 | 1, source: string, before: LineState, after: LineState,
-		paint: (state: LineState, cells: number) => string[]) {
-		if (this.widths[0] !== columns) this.widths = comparisonWidths(columns);
-		const cells = Math.min(this.requested ?? columns, columns);
+		paint: (state: LineState, cells: number) => string[], describe: (state: LineState, cells: number) => string[]) {
+		if (this.widths[0] !== columns) {
+			this.widths = [columns, ...[30, 50, 80, 120, 160].filter(w => w !== columns)];
+			this.offset = 0;
+		}
+		if (this.source !== source || this.changes?.lang !== lang) {
+			this.source = source;
+			this.offset = 0;
+		}
+		const cells = this.requested ?? columns;
+		const measured = cells > columns;
 		const n = columns - 2;
 		const t = (ru: string, en: string) => lang ? en : ru;
 		const label = (text: string) => " " + clip(text, n);
 		const lines: string[] = [];
-		const footer = label(hint("Esc", t("Назад", "Back")) + "   " + hint("V", source) + "   " + hint("L", lang ? "RU" : "EN"));
-		const title = mint(t("Сравнение", "Compare"));
-		const size = (this.widths.length > 1 ? warm("←→ ") : "") + white(`${cells} / ${columns}`);
-		if (rows >= 6) lines.push(label(pad(title, n - width(size)) + size));
-		for (const state of [before, after]) {
-			lines.push(label(state === before ? lavender(t("До · профиль", "Before · profile")) : mint(t("После · черновик", "After · draft"))));
-			const bars = paint(state, cells);
-			if (!bars.length) lines.push(label(muted(t("Нет данных или места", "No data or space"))));
-			else lines.push(...bars);
+		const footer = label(hint("Enter", t("Назад", "Back")) + "  " + hint("V", source) + "  " + hint("L", lang ? "RU" : "EN"));
+		const title = measured ? warm(t("Только расчёт", "Estimate only")) : mint(t("Сравнение", "Compare"));
+		const size = warm("←→ ") + white(`${cells} / ${columns}`);
+		if (rows >= 4) lines.push(label(pad(title, n - width(size)) + size));
+		const prior = describe(before, cells);
+		const draft = describe(after, cells);
+		let a = measured ? [] : paint(before, cells), b = measured ? [] : paint(after, cells);
+		const available = rows - lines.length - 3;
+		if (a.length + b.length >= available) {
+			a = a.filter(Boolean);
+			b = b.filter(Boolean);
 		}
-		if (lines.length >= rows) {
-			for (let i = lines.length - 1; i >= 0 && lines.length >= rows; i--) if (!lines[i]) lines.splice(i, 1);
+		const details: string[] = [];
+		function explain(prefix: string, losses: string[]) {
+			for (const loss of losses) {
+				let line = prefix;
+				for (const word of loss.split(" ")) {
+					if (width(line) + width(word) + 1 > n) {
+						details.push(line);
+						line = " ";
+					}
+					line += " " + word;
+				}
+				details.push(line);
+			}
+		}
+		const both = equal(prior, draft);
+		explain(both ? white(t("Оба", "Both")) : mint(t("После", "After")), draft);
+		if (!both) explain(lavender(t("До", "Before")), prior);
+		const fits = available >= a.length + b.length + Number(details.length > 0);
+		for (const [opening, losses, bars] of [[true, prior, a], [false, draft, b]] as const) {
+			const heading = opening ? lavender(n < 32 ? t("До", "Before") : t("До · профиль", "Before · profile"))
+				: mint(n < 32 ? t("После", "After") : t("После · черновик", "After · draft"));
+			const status = !losses.length ? muted(t(" · без потерь", " · no losses"))
+				: warm(` · ${t("причин", "reasons")}: ${losses.length}`);
+			lines.push(label(heading + status));
+			if (fits) lines.push(...bars);
 		}
 		const room = rows - lines.length - 1;
 		if (room > 0) {
@@ -92,7 +122,7 @@ export class Comparison {
 				if (!details.length) details.push(muted(t("Нет изменений в отображении", "No display changes")));
 				this.changes = { lang, lines: details };
 			}
-			const changes = this.changes.lines;
+			const changes = details.length ? details.concat(this.changes.lines) : this.changes.lines;
 			const scroll = changes.length > room;
 			const count = Math.max(1, room - Number(scroll));
 			this.last = Math.max(0, changes.length - count);

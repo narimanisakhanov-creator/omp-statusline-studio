@@ -9,6 +9,14 @@ function original(): Snapshot {
 	return { values: { ...baseLayout(), preset: "minimal" }, assigned: ["preset"] };
 }
 
+test("saving library edits keeps the native preset, hidden lists and inherited settings", () => {
+	const before = original();
+	before.values.leftSegments = ["model"];
+	const draft = initialDraft(before);
+	expect(draft.leftSegments).not.toEqual(before.values.leftSegments);
+	expect(applyDraft(before, draft)).toEqual(before);
+});
+
 test("editing a standard OMP preset starts from its visible groups, not hidden custom lists", () => {
 	const before = original();
 	const draft = initialDraft(before);
@@ -79,6 +87,7 @@ libraryTest("v1 upgrades retain the exact legacy backup and reject unsafe displa
 	expect(readLibrary(file)).toEqual(next);
 	expect(readFileSync(file + ".bak", "utf8")).toBe(legacy);
 	await expect(saveLibrary(file, next, { ...next, activePreset: "bad\x1b[2J" })).rejects.toThrow();
+	await expect(saveLibrary(file, next, { ...next, detached: true })).rejects.toThrow();
 	for (const invalid of [{ showZeros: "false" }, { zeroColor: "rainbow" }]) {
 		writeFileSync(file, JSON.stringify({ ...next, ...invalid }));
 		expect(() => readLibrary(file)).toThrow();

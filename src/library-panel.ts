@@ -29,6 +29,24 @@ function item(text: string, focused: boolean, columns: number, counter?: string)
 	return `${marker} ${fit(text, columns - 2, counter)}`;
 }
 
+export function exitMenu(selected: number, draft: boolean, zeros: boolean, lang: 0 | 1, columns: number, rows: number): string[] {
+	const t = (ru: string, en: string) => lang ? en : ru;
+	const choices = [t("Продолжить работу", "Continue editing"),
+		draft ? t("В пресет и выйти", "Save as preset and exit") : t("Сохранить библиотеку и выйти", "Save library and exit"),
+		t("Отбросить и выйти", "Discard changes and exit")];
+	const lines: string[] = [];
+	if (rows >= (zeros ? 6 : 5)) lines.push(warm(t("Несохранённые изменения", "Unsaved changes")));
+	if (zeros && rows >= 3) lines.push(warm(t("Цвет и нули не сохранятся", "Zero settings not saved")));
+	const room = Math.max(1, rows - lines.length - 1);
+	const first = windowStart(selected, choices.length, room);
+	for (let i = first; i < Math.min(choices.length, first + room); i++) {
+		lines.push(item(choices[i]!, selected === i, columns));
+	}
+	if (lines.length + 1 < rows) lines.push(muted(t("Без применения в профиль", "No changes to the profile")));
+	if (rows > 1) lines.push(hint("↑↓ Enter", t("Выбор", "Select")) + "  " + hint("Esc", t("Назад", "Back")));
+	return lines;
+}
+
 export function libraryMenu(name: string, personal: boolean, selected: number, lang: 0 | 1, columns: number, rows: number): string[] {
 	if (rows < 1 || columns < 1) return [];
 	const count = personal ? actions.length : 3;

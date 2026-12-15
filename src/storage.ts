@@ -25,6 +25,8 @@ export interface Library {
 	presets: Preset[];
 	original: Snapshot;
 	activePreset?: string;
+	// Unlike legacy v1 files with no name, an explicit unlink must not infer an alias.
+	detached?: true;
 	showZeros?: boolean;
 	zeroColor?: "accent" | "success" | "warning";
 }
@@ -47,6 +49,8 @@ export function initialDraft({ values }: Snapshot): Layout {
 
 export function applyDraft(before: Snapshot, layout: Layout): Snapshot {
 	assertLayout(layout);
+	// Native presets expand into a visible draft, not the stored custom lists.
+	if (equal(layout, initialDraft(before))) return before;
 	const values: Values = { ...layout, preset: "custom" };
 	return { values, assigned: fields.filter(key => before.assigned.includes(key) || !equal(before.values[key], values[key])) };
 }
@@ -92,6 +96,7 @@ function checkLibrary(data: Library) {
 	guard(record(data) && data.version === 1 && (data.lang === "ru" || data.lang === "en"));
 	validate(data.original);
 	guard(data.activePreset === undefined || (typeof data.activePreset === "string" && validName(data.activePreset)));
+	guard(data.detached === undefined || (data.detached === true && data.activePreset === undefined));
 	guard(data.showZeros === undefined || typeof data.showZeros === "boolean");
 	guard(data.zeroColor === undefined || data.zeroColor === "accent" || data.zeroColor === "success" || data.zeroColor === "warning");
 	guard(Array.isArray(data.presets) && data.presets.length <= 100);

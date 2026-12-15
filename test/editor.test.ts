@@ -27,6 +27,10 @@ function apply(editor: Editor, key = "\r") {
 	return result;
 }
 
+function clean(editor: Editor) {
+	expect(editor.input("\r")).toEqual({ type: "cancel" });
+}
+
 function plain(text: string) {
 	return text.replace(/\x1b\[[\d;]*m/g, "");
 }
@@ -57,10 +61,208 @@ test("a legacy custom line opens on its matching personal preset, separate from 
 	const moved = screen(editor, 100, 28);
 	expect(moved).toContain("› My night");
 	expect(moved).toMatch(/ Dev[^\n]*Активен/);
-	expect(apply(editor).activePreset).toBe("Dev");
+	clean(editor);
 	keys(editor, " ");
 	expect(apply(editor).activePreset).toBe("My night");
 	expect(screen(editor, 100, 28)).toMatch(/ Dev[^\n]*Активен/);
+});
+
+test("the opening profile, cursor and Enter target stay distinct after loading Forge", () => {
+	const dev = { name: "Dev", layout: layout() };
+	const editor = new Editor(layout(), [dev], "en", true, { activePreset: "Dev" });
+	keys(editor, "\x1b[H", down, down);
+	const browsing = screen(editor, 50, 15);
+	expect(browsing).toContain("Profile: Dev");
+	expect(browsing).toMatch(/Preview[^\n]*Forge/);
+	expect(browsing).toMatch(/Enter[^\n]*Close/);
+	clean(editor);
+	keys(editor, " ", down);
+	for (const columns of [30, 50, 100]) {
+		const loaded = screen(editor, columns, 15);
+		expect(loaded).toContain("Profile: Dev");
+		expect(loaded).toMatch(/Draft\*[^\n]*Forge/);
+		expect(loaded).toMatch(/Enter[^\n]*Forge[^\n]*globally/);
+	}
+	expect(apply(editor).activePreset).toBe("Forge");
+	keys(editor, "z");
+	clean(editor);
+	keys(editor, "y", esc, "\r", esc, end, esc);
+	expect(apply(editor).activePreset).toBe("Forge");
+});
+
+test("a native profile name is shown but never saved as an alias", () => {
+	const editor = new Editor(layout(), [], "en", false, { nativePreset: "native-compact" });
+	expect(screen(editor, 50, 12)).toContain("Profile: native-compact");
+	clean(editor);
+	keys(editor, "l");
+	expect(apply(editor).activePreset).toBeUndefined();
+});
+
+test("language-only Enter persists the locale without promoting a guessed alias", () => {
+	const editor = new Editor(layout(), [{ name: "Dev", layout: layout() }], "en", true, { savedLang: "ru" });
+	const result = apply(editor);
+	expect(result.lang).toBe("en");
+	expect(result.activePreset).toBeUndefined();
+	keys(editor, "l");
+	clean(editor);
+});
+
+test("exit saves only the named draft and staged library, even when the cursor and zero settings differ", () => {
+	const dev = { name: "Dev", layout: layout() };
+	const editor = new Editor(layout(), [dev], "en", true, { activePreset: "Dev" });
+	keys(editor, "n", ..."Work", "\r", "\x1b[H", down, down, " ", end, backTab, end, " ", esc);
+	expect(screen(editor, 50, 12)).toContain("Continue");
+	keys(editor, down, "\r", ..."Work", "\r", esc, esc, down, "\r", ..."New");
+	const saved = apply(editor);
+	expect(saved.libraryOnly).toBe(true);
+	expect(saved.activePreset).toBe("Work");
+	expect(saved.layout).toEqual(layout());
+	expect(saved.showZeros).toBe(false);
+	expect(saved.presets).toEqual([{ name: "Work", layout: layout() }, { name: "New", layout: builtins[2]!.layout }]);
+});
+
+test("an already staged draft exits without a second name or a profile change", () => {
+	const editor = new Editor(layout(), [], "ru", false);
+	keys(editor, "\t", right, "ы", ..."Новый", "\r", esc, down);
+	const result = apply(editor);
+	expect(result.libraryOnly).toBe(true);
+	expect(result.layout).toEqual(layout());
+	expect(result.presets[0]?.layout.leftSegments).toEqual(["path"]);
+	expect(result.activePreset).toBeUndefined();
+});
+
+test("exit overwrite confirms separately and unlinks the old active name", () => {
+	const dev = { name: "Dev", layout: layout() };
+	const editor = new Editor(layout(), [dev], "en", true, { activePreset: "Dev" });
+	keys(editor, "\t", right, esc, down, "\r", ..."DEV", "\r", "\r");
+	expect(screen(editor, 50, 15)).toContain("Replace and exit");
+	const result = apply(editor, " ");
+	expect(result.libraryOnly).toBe(true);
+	expect(result.activePreset).toBeUndefined();
+	expect(result.detached).toBe(true);
+	expect(result.presets[0]?.layout.leftSegments).toEqual(["path"]);
+	expect(dev.layout).toEqual(layout());
+});
+
+test("deleting the active alias never promotes its twin, and library-only exit needs no extra name", () => {
+	const saved = ["Dev", "Twin"].map(name => ({ name, layout: layout() }));
+	const editor = new Editor(layout(), saved, "en", true, { activePreset: "Dev" });
+	keys(editor, "d", " ", esc, esc, "z");
+	clean(editor);
+	keys(editor, "y", esc, down);
+	expect(screen(editor, 30, 7)).toContain("Save library");
+	const result = apply(editor);
+	expect(result.libraryOnly).toBe(true);
+	expect(result.activePreset).toBeUndefined();
+	expect(result.presets).toEqual([saved[1]!]);
+	expect(result.detached).toBe(true);
+	const reopened = new Editor(result.layout, result.presets, "en", true, result);
+	expect(screen(reopened, 80, 20)).not.toContain("Active");
+	keys(reopened, "l");
+	expect(apply(reopened).detached).toBe(true);
+	keys(reopened, end, " ");
+	const rebound = apply(reopened);
+	expect(rebound.activePreset).toBe("Twin");
+	expect(rebound.detached).toBeUndefined();
+});
+
+for (const lang of ["ru", "en"] as const) {
+	test(`30×7 warns about lost zero settings even while preserving the alias in ${lang}`, () => {
+		const saved = ["Work", "Dev"].map(name => ({ name, layout: layout() }));
+		const editor = new Editor(layout(), saved, lang, true, { activePreset: "Work", session: { ...demo, shape: "rule" } });
+		keys(editor, end, " ", backTab, end, " ", esc, down);
+		const screenText = screen(editor, 30, 7);
+		expect(screenText).toContain(lang === "ru" ? "нули не сохранятся" : "Zero settings not saved");
+		expect(screenText).toContain(lang === "ru" ? "Сохранить библиотеку" : "Save library");
+		const result = apply(editor);
+		expect(result.activePreset).toBe("Dev");
+		expect(result.showZeros).toBe(false);
+	});
+
+	test(`30 columns distinguish library aliases from global zero settings in ${lang}`, () => {
+		const saved = ["Work", "Dev"].map(name => ({ name, layout: layout() }));
+		const editor = new Editor(layout(), saved, lang, true, { activePreset: "Work" });
+		keys(editor, end, " ", "\x1b[H");
+		expect(screen(editor, 30, 15)).toContain(lang === "ru" ? "Enter Dev библиотека" : "Enter Dev library");
+		keys(editor, esc, down);
+		expect(screen(editor, 30, 12)).toContain(lang === "ru" ? "Сохранить библиотеку" : "Save library");
+		const chosen = apply(editor);
+		expect(chosen.libraryOnly).toBe(true);
+		expect(chosen.activePreset).toBe("Dev");
+		expect(chosen.presets).toEqual(saved);
+		const reopened = new Editor(layout(), saved, lang, true, chosen);
+		keys(reopened, backTab, end, " ");
+		expect(screen(reopened, 30, 15)).toContain(lang === "ru" ? "Enter Dev нули глобально" : "Enter Dev zeros globally");
+		expect(apply(reopened).showZeros).toBe(true);
+	});
+}
+
+test("returning from Work to the opening layout by hand restores Dev before applying or saving the library", () => {
+	const dev: Preset = { name: "Dev", layout: { ...layout(), separator: "block" } };
+	const work: Preset = { name: "Work", layout: { ...layout(), separator: "pipe" } };
+	const editor = new Editor(dev.layout, [dev, work], "en", true, { activePreset: "Dev" });
+	keys(editor, end, " ", backTab, left);
+	expect(screen(editor, 50, 15)).toContain("Draft · Dev");
+	clean(editor);
+	keys(editor, "\t", "c", ..."Copy", "\r");
+	expect(apply(editor).activePreset).toBe("Dev");
+	keys(editor, esc, down);
+	const result = apply(editor);
+	expect(result.libraryOnly).toBe(true);
+	expect(result.activePreset).toBe("Dev");
+});
+
+test("retrying an exit overwrite does not revive a previously loaded alias", () => {
+	const dev: Preset = { name: "Dev", layout: { ...layout(), separator: "block" } };
+	const work: Preset = { name: "Work", layout: { ...layout(), separator: "pipe" } };
+	const editor = new Editor(dev.layout, [dev, work], "en", true, { activePreset: "Dev" });
+	keys(editor, end, " ", backTab, left, end, " ", esc, down, "\r", ..."Work", "\r");
+	const first = apply(editor, " ");
+	expect(first.activePreset).toBe("Dev");
+	expect(first.presets[1]?.layout).toEqual(dev.layout);
+	editor.saveFailed("Library is locked");
+	keys(editor, esc, esc, down);
+	expect(apply(editor)).toEqual(first);
+});
+
+test("retrying a blocked exit-save of zero settings never activates the new alias", () => {
+	const editor = new Editor(layout(), [{ name: "Dev", layout: layout() }], "en", true, { activePreset: "Dev" });
+	keys(editor, backTab, end, " ", esc, down, "\r", ..."New");
+	const first = apply(editor);
+	expect(first.activePreset).toBe("Dev");
+	expect(first.presets.map(p => p.name)).toEqual(["Dev", "New"]);
+	editor.saveFailed("Library is locked");
+	keys(editor, esc, esc, down);
+	expect(apply(editor)).toEqual(first);
+});
+
+test("failed restore and failed exit-save resume the draft with working history", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "\t", right, "r");
+	expect(editor.input(" ")?.type).toBe("restore");
+	editor.saveFailed("Profile conflict");
+	keys(editor, " ", "z", "r", "s", "x");
+	const message = screen(editor, 30, 7);
+	expect(message).toContain("Profile conflict");
+	expect(message).toContain("X");
+	keys(editor, "\r");
+	expect(apply(editor).layout.leftSegments).toEqual(["path"]);
+	keys(editor, esc, down, "\r", ..."New");
+	expect(apply(editor).libraryOnly).toBe(true);
+	editor.saveFailed("Write failed");
+	keys(editor, esc, "z");
+	expect(apply(editor).presets).toEqual([]);
+	keys(editor, "z");
+	clean(editor);
+	keys(editor, "y", "y");
+	expect(apply(editor).presets[0]?.layout.leftSegments).toEqual(["path"]);
+});
+
+test("naming the unmodified native layout targets the library, not the global config", () => {
+	const editor = new Editor(layout(), [], "en", false, { nativePreset: "minimal" });
+	keys(editor, "s", ..."Dev", "\r");
+	expect(screen(editor, 30, 15)).toContain("Enter Dev library");
+	expect(apply(editor).activePreset).toBe("Dev");
 });
 
 test("identical aliases remember the explicitly loaded name, not the last row visited", () => {
@@ -75,18 +277,20 @@ test("identical aliases remember the explicitly loaded name, not the last row vi
 	keys(reopened, backTab, right);
 	expect(apply(reopened).activePreset).toBeUndefined();
 	keys(reopened, left);
-	expect(apply(reopened).activePreset).toBe("Dev");
+	clean(reopened);
 });
 
 test("stale names and deleted presets never mark a different layout as applied", () => {
 	const dev = { name: "Dev", layout: layout() };
 	const changed = new Editor({ ...layout(), transparent: true }, [dev], "en", true, { activePreset: "Dev" });
 	expect(screen(changed, 100, 28)).not.toContain("Active");
-	expect(apply(changed).activePreset).toBeUndefined();
+	clean(changed);
 	const editor = new Editor(layout(), [dev], "en", true, { activePreset: "Dev" });
 	keys(editor, "d", " ");
 	expect(screen(editor, 100, 28)).not.toContain("Active");
-	expect(apply(editor).activePreset).toBeUndefined();
+	const result = apply(editor);
+	expect(result.activePreset).toBeUndefined();
+	expect(result.detached).toBe(true);
 });
 
 test("personal copies beat builtin matches until another name is explicitly applied", () => {
@@ -104,7 +308,7 @@ test("personal copies beat builtin matches until another name is explicitly appl
 });
 
 test("zero readouts are a profile preference, not part of a preset or the native layout", () => {
-	const editor = new Editor(layout(), [{ name: "Dev", layout: layout() }], "ru", true);
+	const editor = new Editor(layout(), [{ name: "Dev", layout: layout() }], "ru", true, { activePreset: "Dev" });
 	keys(editor, backTab, end);
 	expect(screen(editor, 50, 15)).toContain("Нулевые счётчики");
 	keys(editor, " ");
@@ -116,7 +320,10 @@ test("zero readouts are a profile preference, not part of a preset or the native
 	keys(reopened, backTab, end);
 	expect(screen(reopened, 50, 15)).toMatch(/Нулевые счётчики[^\n]*Вкл/);
 	keys(reopened, left);
-	expect(reopened.input(esc)).toEqual({ type: "cancel" });
+	keys(reopened, esc);
+	expect(screen(reopened, 50, 12)).toContain("нули");
+	keys(reopened, end);
+	expect(reopened.input("\r")).toEqual({ type: "cancel" });
 });
 
 test("browsing a personal preset shows both samples but Enter still applies the previous draft", () => {
@@ -129,8 +336,10 @@ test("browsing a personal preset shows both samples but Enter still applies the 
 	expect(view).toContain("Preview");
 	expect(view).toContain(plain(preview(current, 100, demo)[0]!).trim());
 	expect(view).toContain(plain(preview(saved[0]!.layout, 100, demo)[0]!).trim());
+	clean(editor);
+	keys(editor, "\t", right, backTab);
 	const result = apply(editor);
-	expect(result.layout).toEqual(current);
+	expect(result.layout.leftSegments).toEqual(["path"]);
 	expect(result.presets).toEqual(saved);
 	expect(result.activePreset).toBeUndefined();
 });
@@ -209,7 +418,7 @@ test("disabling an occurrence keeps it selectable and Space restores its side an
 	expect(screen(editor, 50, 15)).toMatch(/› Model[^\n]*Off/);
 	keys(editor, " ", down, down, down, " ", " ");
 	expect(screen(editor, 100, 28)).toMatch(/› Model[^\n]*Right 2\/3/);
-	expect(apply(editor).layout).toEqual(current);
+	clean(editor);
 	keys(editor, " ", "\x1b[H", " ", backTab, " ", "\t", end);
 	expect(screen(editor, 50, 15)).toContain("29/29");
 });
@@ -265,7 +474,7 @@ test("the inspector previews changes immediately; Esc reverts only this edit and
 test("an inspector round trip preserves inherited settings and the active name", () => {
 	const editor = new Editor(layout(), [{ name: "Dev", layout: layout() }], "en", false);
 	keys(editor, "\t", "e", right, left, down, right, left, "\r", "\x1b[13;1:2u");
-	expect(apply(editor).activePreset).toBe("Dev");
+	clean(editor);
 });
 
 test("reverting a single inherited setting across separate edits preserves other fields and Orbit's identity", () => {
@@ -280,7 +489,7 @@ test("off fields can be configured before adding them; read-only fields never ca
 	const current: Layout = { ...layout(), leftSegments: ["cost"], rightSegments: [] };
 	const editor = new Editor(current, [], "en", false);
 	keys(editor, "\t", "e");
-	expect(apply(editor).layout).toEqual(current);
+	clean(editor);
 	keys(editor, down, "e", down, right);
 	expect(screen(editor, 50, 15)).toContain("demo/Nova Pro");
 	keys(editor, "e");
@@ -335,7 +544,8 @@ test("editing imported widths never jumps across the range or writes a nonpositi
 		current.segmentOptions = { model: { maxLength: before }, path: { maxLength: before } };
 		const editor = new Editor(current, [], "en", false);
 		keys(editor, "\t", "e", down, down, key, "\r", down, "e", key, "\r");
-		expect(apply(editor).layout.segmentOptions).toEqual({ model: { maxLength: after }, path: { maxLength: after } });
+		if (before === after) expect(editor.input("\r")).toEqual({ type: "cancel" });
+		else expect(apply(editor).layout.segmentOptions).toEqual({ model: { maxLength: after }, path: { maxLength: after } });
 	}
 });
 
@@ -379,7 +589,7 @@ test("a case-insensitive overwrite needs a separate confirmation; Enter cannot l
 	const saved = [personal()];
 	const cancel = new Editor(layout(), saved, "en", true);
 	keys(cancel, "s", ..."MY NIGHT", "\r", "\r", esc);
-	expect(apply(cancel).presets).toEqual([personal()]);
+	clean(cancel);
 	const editor = new Editor(layout(), saved, "en", true);
 	keys(editor, "s", ..."my night", "\r");
 	expect(screen(editor, 50, 15)).toContain("My night");
@@ -392,13 +602,14 @@ test("deleting requires a personal selection and explicit confirmation; cancel k
 	const saved = [personal()];
 	const editor = new Editor(layout(), saved, "ru", true);
 	keys(editor, "d", end, "в", esc);
-	expect(apply(editor).presets).toEqual([personal()]);
+	clean(editor);
 	const remove = new Editor(layout(), saved, "ru", true);
 	keys(remove, end, "\x1b[3~", " ");
 	expect(apply(remove).presets).toEqual([]);
 	const cancel = new Editor(layout(), saved, "en", true);
 	keys(cancel, end, "d", " ", "l", "\t", " ");
-	expect(cancel.input("\x1b[27u")).toEqual({ type: "cancel" });
+	keys(cancel, "\x1b[27u", end);
+	expect(cancel.input("\r")).toEqual({ type: "cancel" });
 	expect(saved).toEqual([personal()]);
 });
 
@@ -407,7 +618,7 @@ test("blank, reserved, oversized and control-bearing names never save a valid pr
 	keys(editor, "s", "\r", esc, "s", ...builtins[0]!.name.toUpperCase(), "\r", esc);
 	keys(editor, "s", ..."界".repeat(33), "\r", esc);
 	keys(editor, "s", "x", "\x1b[200~bad\nname\x1b[201~", "\r", esc);
-	expect(apply(editor).presets).toEqual([]);
+	clean(editor);
 });
 
 test("a full library allows overwriting an existing preset, not appending another", () => {
@@ -427,7 +638,7 @@ test("renaming an active alias preserves the draft, its identity and the unmodif
 	expect(screen(editor, 50, 15)).toMatch(/› Работа[^\n]*Активен/);
 	expect(apply(editor).activePreset).toBe("Работа");
 	keys(editor, "я");
-	expect(apply(editor).activePreset).toBe("Dev");
+	clean(editor);
 	keys(editor, "н", "т", ..."РАБОТА", "\r");
 	expect(apply(editor).activePreset).toBe("РАБОТА");
 	keys(editor, "n", ..."my NIGHT", "\r");
@@ -445,7 +656,7 @@ test("copy uses the selected preset, never silently overwrites or applies it, an
 	expect(apply(editor).presets[1]).toEqual({ name: "Copy", layout: personal().layout });
 	expect(apply(editor).layout).toEqual(layout());
 	keys(editor, "z");
-	expect(apply(editor).presets).toEqual([personal()]);
+	clean(editor);
 	expect(screen(editor, 50, 15)).toContain("› My night");
 	keys(editor, "y", " ", "\t", right);
 	expect(apply(editor).presets[1]!.layout).toEqual(personal().layout);
@@ -460,13 +671,13 @@ test("undo groups inspector edits, remembers hidden occurrences and drops redo o
 	expect(apply(editor).layout.segmentOptions).toEqual({});
 	expect(screen(editor, 50, 15)).toMatch(/› Model[^\n]*Off/);
 	keys(editor, "z");
-	expect(apply(editor).layout).toEqual(row);
+	clean(editor);
 	keys(editor, "y", "e", right, esc, "y");
 	expect(apply(editor).layout.segmentOptions.model).toEqual({ display: "id", showProvider: true });
 	keys(editor, "z", " ", "y");
-	expect(apply(editor).layout).toEqual(row);
+	clean(editor);
 	keys(editor, "\t", end, " ", "z");
-	expect(apply(editor).showZeros).toBe(false);
+	clean(editor);
 	keys(editor, "y");
 	expect(apply(editor).showZeros).toBe(true);
 });
@@ -477,10 +688,11 @@ test("undo and redo cover overwrites and deletions without changing the open pro
 	keys(editor, "s", ..."My night", "\r", " ", "d", " ", "z");
 	expect(apply(editor).presets[0]!.layout).toEqual(layout());
 	keys(editor, "z");
-	expect(apply(editor).presets).toEqual(saved);
+	clean(editor);
 	keys(editor, "y", "y");
 	expect(apply(editor).presets).toEqual([]);
-	expect(editor.input(esc)).toEqual({ type: "cancel" });
+	keys(editor, esc, end);
+	expect(editor.input("\r")).toEqual({ type: "cancel" });
 	expect(saved).toEqual([personal()]);
 });
 
@@ -503,12 +715,12 @@ test("a selected layout crosses profiles only on explicit export and import, wit
 		expect(apply(editor).presets[1]).toEqual({ name: "Transferred", layout: personal().layout });
 		expect(apply(editor).layout).toEqual(layout());
 		keys(editor, "z");
-		expect(apply(editor).presets).toEqual([personal()]);
+		clean(editor);
 		writeFileSync(join(dir, "statusline-presets", file), "{broken");
 		keys(editor, "i", "\r");
 		expect(screen(editor, 50, 12)).toContain("Cannot import");
 		keys(editor, esc);
-		expect(apply(editor).presets).toEqual([personal()]);
+		clean(editor);
 	} finally { rmSync(dir, { recursive: true }); }
 });
 
@@ -522,7 +734,7 @@ test("the reason a long name cannot be accepted stays visible on short screens",
 		expect(view).toContain("Esc");
 	}
 	keys(editor, esc);
-	expect(apply(editor).presets).toEqual([{ name, layout: layout() }]);
+	clean(editor);
 });
 
 test("a copy of an active preset keeps its existing name until explicitly loaded, including after a rename at capacity", () => {
@@ -544,7 +756,7 @@ test("ambiguous legacy names require a rename before any overwrite is offered", 
 	keys(editor, "s", ..."DEV", "\r");
 	expect(screen(editor, 50, 15)).toContain("duplicate");
 	keys(editor, esc);
-	expect(apply(editor).presets).toEqual(saved);
+	clean(editor);
 	keys(editor, "n", ..."New Dev", "\r");
 	expect(apply(editor).activePreset).toBe("New Dev");
 	expect(apply(editor).presets[0]).toEqual(saved[0]);
@@ -613,16 +825,16 @@ test("a low rule composer leaves room for focus, load and apply in both locales"
 test("comparison always uses the opening layout, not the selection or a newly saved source", () => {
 	const before = layout();
 	const editor = new Editor(before, [personal()], "ru", true);
-	keys(editor, end, " ", "s", ..."Dev", "\r", "\x1b[H", "и", "\r", "r", " ");
+	keys(editor, end, " ", "s", ..."Dev", "\r", "\x1b[H", "и", "r", " ");
 	const view = screen(editor, 120, 25);
 	expect(view).toContain("До");
 	expect(view).toContain("После");
 	expect(view).toContain(plain(preview(before, 120, demo)[0]!).trim());
 	expect(view).toContain(plain(preview(personal().layout, 120, demo)[0]!).trim());
 	keys(editor, right, "l");
-	expect(screen(editor, 120, 25)).toContain("50 / 120");
+	expect(screen(editor, 120, 25)).toContain("30 / 120");
 	expect(screen(editor, 50, 12)).toContain("Before");
-	keys(editor, esc);
+	keys(editor, "\r");
 	expect(apply(editor).activePreset).toBe("Dev");
 	keys(editor, "z");
 	expect(apply(editor).activePreset).toBe("My night");
@@ -637,10 +849,10 @@ test("comparison shares refreshed facts, conceals the live model in demo and ret
 	const view = screen(editor, 110, 18);
 	expect(view).not.toContain("Updated");
 	expect(view).toContain("demo/Nova Pro");
-	keys(editor, "b");
+	keys(editor, "\r");
 	expect(screen(editor, 50, 12)).toContain("› Provider");
 	keys(editor, esc);
-	expect(apply(editor).layout).toEqual(layout());
+	clean(editor);
 });
 
 test("an enabled PR explains its absence on both sides of the inspector breakpoint", () => {
@@ -661,7 +873,7 @@ test("an enabled PR explains its absence on both sides of the inspector breakpoi
 test("the zero row uses the selected theme colour without altering the exported layout or undo history", () => {
 	const current: Layout = { ...layout(), leftSegments: ["token_in"], rightSegments: [] };
 	const session = { ...demo, facts: { ...demo.facts, usage: { ...demo.facts.usage, input: 0 } } };
-	const editor = new Editor(current, [{ name: "Dev", layout: current }], "en", true, { session });
+	const editor = new Editor(current, [{ name: "Dev", layout: current }], "en", true, { session, activePreset: "Dev" });
 	keys(editor, backTab, end, " ", "\x1b[A", right);
 	expect(editor.render(100, 25).join("\n")).toContain(session.theme.fg("accent", "in 0"));
 	expect(apply(editor).activePreset).toBe("Dev");
@@ -685,7 +897,7 @@ test("a delayed checkout updates both cached bars without losing the selection o
 	const updated = screen(editor, 120, 25);
 	expect(updated).toContain("› Forge");
 	expect(updated.match(/new-branch/g)).toHaveLength(2);
-	expect(apply(editor).layout).toEqual(current);
+	clean(editor);
 });
 
 test("switching snapshots and refreshing preserves the draft and never exposes session data in demo", () => {
@@ -716,7 +928,7 @@ for (const lang of ["ru", "en"] as const satisfies readonly Lang[]) {
 				const view = screen(editor, columns, rows);
 				expect(view).toContain("Enter");
 				expect(view).toContain("Esc");
-				expect(view).toContain(lang === "ru" ? "глобально" : "globally");
+				expect(view).toContain(lang === "ru" ? "Закрыть" : "Close");
 				expect(view).toContain(plain(preview(layout(), columns, demo)[0]!).trim());
 			}
 			keys(editor, "s", "\x1b[200~" + wide + "\x1b[201~");

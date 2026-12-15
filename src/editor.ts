@@ -6,14 +6,17 @@ import { inspectorWidth, segmentPanel, type SegmentSlot } from "./segment-panel.
 import { segmentMap } from "./segment-map.ts";
 import { isDeepStrictEqual as equal } from "node:util";
 import { builtins } from "./presets.ts";
-import { demo, preview, previewSegment, visibilityHint } from "./preview.ts";
+import { demo, lossSummary, preview, previewSegment, visibilityHint } from "./preview.ts";
 import { Comparison, zeroColors, zeroLabel, type LineState, type ZeroColor } from "./comparison.ts";
 import type { SessionView } from "./session.ts";
 import { zeroLine } from "./zeros.ts";
 
 interface Preferences {
+	savedLang?: Lang;
+	nativePreset?: string;
 	exchange?: Exchange;
 	activePreset?: string;
+	detached?: boolean;
 	showZeros?: boolean;
 	zeroColor?: ZeroColor;
 	session?: SessionView;
@@ -37,7 +40,7 @@ function matchingPreset(layout: Layout, saved: Preset[], preferred?: string): Pr
 
 export type Action =
 	| { type: "cancel" }
-	| ({ type: "apply"; presets: Preset[]; lang: Lang; activePreset?: string } & LineState)
+	| ({ type: "apply"; presets: Preset[]; lang: Lang; activePreset?: string; detached?: true; libraryOnly?: true } & LineState)
 	| { type: "restore"; lang: Lang };
 
 type Inspector = { index: number; before: Layout; fields: readonly Setting[] };
@@ -52,7 +55,7 @@ interface Revision {
 	order: SegmentSlot[];
 	cursor: Record<typeof tabs[number], number>;
 	active?: Preset;
-	preferred?: string;
+	preferred?: Preset;
 	showZeros: boolean;
 	zeroColor?: ZeroColor;
 }
@@ -134,7 +137,14 @@ export class Editor {
 	private inspector?: Inspector;
 	private notice?: Words;
 	private active?: Preset;
-	private preferred?: string;
+	private preferred?: Preset;
+	private readonly openingName?: string;
+	private readonly nativeName?: string;
+	private readonly originalPresets: Preset[];
+	private readonly savedLang: Lang;
+	private readonly namedProfile: boolean;
+	private readonly wasLinkedOrDetached: boolean;
+	private saveError?: string;
 	private readonly opening: LineState;
 	private comparison?: Comparison;
 	private confirmingRestore = false;
@@ -148,8 +158,9 @@ export class Editor {
 
 	constructor(current: Layout, saved: Preset[], private language: Lang, private readonly canRestore: boolean, options: Preferences = {}) {
 		this.source = current;
-		this.draft = structuredClone(current);
-		this.saved = saved.slice();
+		this.draft = current;
+		this.originalPresets = this.saved = saved;
+		this.savedLang = options.savedLang ?? language;
 		this.dialogs = new LibraryDialogs(options.exchange);
 		this.showZeros = options.showZeros ?? false;
 		this.zeroColor = options.zeroColor;
@@ -157,9 +168,13 @@ export class Editor {
 		this.session = options.session;
 		this.refresh = options.refresh;
 		this.sample = this.session ? { ...demo, shape: this.session.shape, theme: this.session.theme } : demo;
-		this.active = matchingPreset(current, saved, options.activePreset);
+		this.active = options.detached ? undefined : matchingPreset(current, saved, options.activePreset);
+		this.wasLinkedOrDetached = !!(this.active || options.detached);
+		this.nativeName = options.nativePreset === "custom" ? undefined : options.nativePreset;
+		this.openingName = this.active?.name ?? this.nativeName;
+		this.namedProfile = !!this.active && this.active.name === options.activePreset;
 		if (this.active) {
-			this.preferred = this.active.name;
+			this.preferred = this.active;
 			const personal = saved.indexOf(this.active);
 			this.cursor.presets = personal >= 0 ? builtins.length + personal : builtins.findIndex(p => p === this.active);
 		}
@@ -307,11 +322,11 @@ export class Editor {
 		}
 	}
 
-	private changeLibrary(edit: LibraryEdit) {
+	private changeLibrary(edit: LibraryEdit & { exit?: true }) {
 		const { index, kind } = edit;
 		const old = this.saved[index];
 		if (kind === "rename" && old?.name === edit.preset.name) return;
-		if (kind === "save" && old && old.name === this.preferred && equal(old.layout, this.draft) && equal(this.source, this.draft)) {
+		if (kind === "save" && old && old === this.preferred && equal(old.layout, this.draft)) {
 			this.cursor.presets = builtins.length + index;
 			this.notice = ["Без изменений", "No changes"];
 			return;
@@ -321,7 +336,7 @@ export class Editor {
 		if (kind === "delete") {
 			this.saved.splice(index, 1);
 			if (old === this.active) this.active = undefined;
-			if (old && old.name === this.preferred && equal(old.layout, this.source)) this.preferred = undefined;
+			if (old === this.preferred) this.preferred = undefined;
 			this.cursor.presets = Math.min(this.cursor.presets, this.count - 1);
 			this.notice = ["Удалён в черновике", "Deletion staged"];
 			return;
@@ -330,20 +345,55 @@ export class Editor {
 		this.saved[index] = preset;
 		this.cursor.presets = builtins.length + index;
 		if (kind === "save") {
-			this.source = preset.layout;
-			this.preferred = preset.name;
+			// Saving a copy on exit is not an alias selection, even if the write must be retried.
+			if (edit.exit && !this.layoutChanged) {
+				this.preferred = old && old === this.active ? preset : this.active;
+				this.source = this.opening.layout;
+			} else {
+				this.source = preset.layout;
+				this.preferred = preset;
+			}
 			this.notice = ["Пресет сохранён в черновике", "Preset staged"];
 		} else if (kind === "rename") {
-			if (old && old.name === this.preferred && equal(old.layout, this.source)) this.preferred = preset.name;
+			if (old === this.preferred) this.preferred = preset;
 			this.notice = ["Имя изменено", "Renamed"];
 		} else this.notice = kind === "copy" ? ["Копия добавлена", "Copy added"] : ["Импорт в черновик", "Import staged"];
 		if (old && old === this.active) this.active = equal(old.layout, preset.layout) ? preset : undefined;
+	}
+
+	// A cursor move is never an edit. Renaming or deleting the opening preset
+	// updates both references together, without loading a different alias.
+	private get layoutChanged() {
+		return !equal(this.draft, this.opening.layout);
+	}
+
+	private get zerosChanged() {
+		return this.showZeros !== this.opening.showZeros || this.zeroColor !== this.opening.zeroColor;
+	}
+
+	private draftPreset(layoutChanged: boolean) {
+		if (this.preferred && equal(this.draft, this.preferred.layout)) return this.preferred;
+		return layoutChanged ? undefined : this.active;
+	}
+
+	private identity(preset: Preset | undefined) {
+		if (preset) return { activePreset: preset !== this.active || this.namedProfile ? preset.name : undefined };
+		return this.wasLinkedOrDetached ? { detached: true as const } : {};
+	}
+
+	saveFailed(message: string): void {
+		this.confirmingRestore = false;
+		this.saveError = message.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, " ");
 	}
 
 	input(raw: string): Action | undefined {
 		const stroke = decode(raw);
 		if (!stroke) return;
 		const { key, text } = stroke;
+		if (this.saveError !== undefined) {
+			if (key === "escape" || key === "enter") this.saveError = undefined;
+			return;
+		}
 		if (this.confirmingRestore) {
 			if (key === "escape") this.confirmingRestore = false;
 			if (key === " ") return { type: "restore", lang: this.language };
@@ -352,8 +402,15 @@ export class Editor {
 		this.notice = undefined;
 		if (this.dialogs.open) {
 			const edit = this.dialogs.answer(key, text, this.saved, this.preset(this.cursor.presets), this.draft);
-			if (edit) this.changeLibrary(edit);
-			return;
+			if (!edit) return;
+			if (edit === "discard") return { type: "cancel" };
+			if (edit !== "saveExit") {
+				this.changeLibrary(edit);
+				if (!edit.exit) return;
+			}
+			const profile = edit === "saveExit" && !this.layoutChanged ? this.draftPreset(false) : this.active;
+			return { type: "apply", libraryOnly: true, ...this.opening, presets: this.saved, lang: this.language,
+				...this.identity(profile) };
 		}
 		switch (key) {
 			case "v": if (this.session) this.demo = !this.demo; return;
@@ -368,7 +425,7 @@ export class Editor {
 			case "b": this.comparison = this.comparison ? undefined : new Comparison(); return;
 		}
 		if (this.comparison) {
-			if (key === "escape") this.comparison = undefined;
+			if (key === "escape" || key === "enter") this.comparison = undefined;
 			else this.comparison.input(key);
 			return;
 		}
@@ -379,11 +436,22 @@ export class Editor {
 		const tab = this.tab;
 		const index = this.cursor[tab];
 		switch (key) {
-			case "escape": return { type: "cancel" };
-			case "enter": return {
-				type: "apply", layout: this.draft, presets: this.saved, lang: this.language, showZeros: this.showZeros, zeroColor: this.zeroColor,
-				activePreset: matchingPreset(this.draft, this.saved, this.preferred)?.name,
-			};
+			case "escape": case "enter": {
+				const layout = this.layoutChanged, zeros = this.zerosChanged;
+				const preset = this.draftPreset(layout);
+				const alias = preset !== this.active;
+				const library = !equal(this.saved, this.originalPresets);
+				if (!layout && !alias && !zeros && !library && (key === "escape" || this.language === this.savedLang)) return { type: "cancel" };
+				if (key === "escape") {
+					const staged = preset && this.saved.includes(preset) && !this.originalPresets.includes(preset);
+					this.dialogs.confirmExit(layout ? !staged : !alias && !library, zeros);
+					return;
+				}
+				return {
+					type: "apply", layout: this.draft, presets: this.saved, lang: this.language, showZeros: this.showZeros, zeroColor: this.zeroColor,
+					...this.identity(preset),
+				};
+			}
 			case "r": this.confirmingRestore = this.canRestore; return;
 			case "s": this.dialogs.start("s", this.preset(this.cursor.presets), this.cursor.presets >= builtins.length); return;
 			case "z": case "y": this.travel(key === "z"); return;
@@ -412,9 +480,9 @@ export class Editor {
 			}
 		} else if (key === " ") {
 			const selected = this.preset(index);
-			if (this.preferred !== selected.name || !equal(this.draft, selected.layout) || this.order.some(slot => slot.previous)) {
+			if (this.preferred !== selected || !equal(this.draft, selected.layout) || this.order.some(slot => slot.previous)) {
 				this.remember();
-				this.preferred = selected.name;
+				this.preferred = selected;
 				this.source = this.draft = selected.layout;
 				this.arrange();
 			}
@@ -457,11 +525,30 @@ export class Editor {
 		const session = this.demo ? undefined : this.session;
 		const view = session ?? this.sample;
 		const source = session ? t("Снимок", "Snapshot") : t("Демо", "Demo");
+		if (this.saveError !== undefined) {
+			const lines: string[] = [];
+			if (rows >= 4) lines.push(warm(t("Не удалось сохранить", "Save failed")));
+			const tip = t("S → Пресеты → X Экспорт", "S → Presets → X Export");
+			const limit = Math.max(1, rows - (rows >= 3 ? 2 : 1));
+			let line = "";
+			for (const char of this.saveError) {
+				if (width(line + char) > n) {
+					lines.push(white(line));
+					if (lines.length >= limit) break;
+					line = "";
+				}
+				line += char;
+			}
+			if (lines.length < limit) lines.push(white(line));
+			if (rows >= 3) lines.push(muted(tip));
+			if (rows >= 2) lines.push(hint("Esc / Enter", t("К правкам", "Back to edits")));
+			return lines.map(s => " " + clip(s, n));
+		}
 		if (this.confirmingRestore) {
 			const question = warm(t("Вернуть исходную строку?", "Restore the original line?"));
 			const actions = pair(hint("Space", t("Вернуть", "Restore")), hint("Esc", t("Назад", "Back")));
-			const lines = [question, muted(t("К настройкам профиля до первого применения.", "Use the profile settings before the first Apply.")),
-				white(t("Пресеты останутся. Черновик будет потерян.", "Saved presets stay. The draft will be lost.")), actions];
+			const lines = [question, muted(t("На момент первого сохранения библиотеки.", "As of the first library save.")),
+				white(t("Правки строки и библиотеки будут потеряны.", "Draft and library edits will be lost.")), actions];
 			if (rows < 4) lines.splice(1, 4 - rows);
 			return lines.slice(0, rows).map(s => " " + clip(s, n));
 		}
@@ -471,8 +558,21 @@ export class Editor {
 				const bars = this.paint(state.layout, view, cells).rows;
 				const extra = session && state.showZeros && this.zeros(session, state.layout, state.zeroColor, cells);
 				return extra ? [...bars, extra] : bars;
-			});
+			}, (state, cells) => lossSummary(state.layout, cells, view, lang));
 		}
+		const custom = t("Своя", "Custom");
+		const profile = `${t("Профиль", "Profile")}: ${this.openingName ?? custom}`;
+		const layout = this.layoutChanged, zeros = this.zerosChanged;
+		const preset = this.draftPreset(layout);
+		const target = preset?.name ?? (!layout ? this.nativeName : undefined) ?? custom;
+		const libraryChanged = !equal(this.saved, this.originalPresets);
+		const dirty = layout || zeros || preset !== this.active;
+		const exit = n < 36 ? warm("Esc") : hint("Esc", t("Выход", "Exit"));
+		const scope = layout ? t("глобально", "globally") : zeros ? t("нули глобально", "zeros globally") : t("библиотека", "library");
+		const action = dirty ? `${clip(target, Math.max(1, n - width(exit) - width(scope) - 8))} ${scope}`
+			: libraryChanged ? t("Сохранить библиотеку", "Save library")
+			: this.language !== this.savedLang ? t("Сохранить язык", "Save language") : t("Закрыть без записи", "Close without saving");
+		const apply = pair(hint("Enter", action), exit);
 		const fullWidth = new Set<number>();
 		const show = (bars: string[]) => {
 			if (bars.length === 0) {
@@ -484,15 +584,18 @@ export class Editor {
 			}
 		};
 		if (rows >= 11) {
-			const title = `${mint("╱╱")} ${white(!wide ? "Studio" : "OMP Statusline Studio")}`;
+			const title = wide ? `${mint("╱╱")} ${white("Studio")}  ${lavender(profile)}` : lavender(profile);
 			const change = this.session ? hint(wide ? t("V/М", "V") : "V", source) + "  " : "";
 			const refresh = session && this.refresh ? hint("F5", wide ? t("Обновить", "Refresh") : "↻") + "  " : "";
 			const language = wide ? hint(t("L/Д", "L"), t("RU → EN", "EN → RU")) : hint("L", t("EN", "RU"));
 			const compare = hint(wide ? t("B/И", "B") : "B", wide ? t("Сравнить", "Compare") : t("До/после", "Compare"));
-			header.push(dialog ? pair(title, muted(source)) : pair(title, compare + "  " + refresh + change + language));
+			const controls = compare + "  " + refresh + change + language;
+			const compact = `${warm("B")} ${session && this.refresh ? warm("F5 ") : ""}${this.session ? warm("V ") : ""}${language}`;
+			header.push(pair(title, dialog ? muted(source) : width(title) + width(controls) + 1 <= n ? controls : compact));
 		}
 		if (!dialog && rows >= 10) {
 			const labels = ru ? ["Пресеты", "Состав", "Стиль"] : ["Presets", "Segments", "Style"];
+			if (libraryChanged) labels[0] += "*";
 			const nav = labels.map((label, i) => tabs[i] === this.tab ? mint(`› ${label}`) : muted(`  ${label}`)).join(" ");
 			const counter = this.inspector ? `${t("Поле", "Field")} ${this.inspector.index + 1}/${this.inspector.fields.length}` : `${position + 1}/${this.count}`;
 			let guides = "";
@@ -510,11 +613,10 @@ export class Editor {
 		if (rows >= 20) header.push("");
 		const l = this.draft.leftSegments.length, r = this.draft.rightSegments.length;
 		const counts = t(`${l} слева   ${r} справа`, `${l} left   ${r} right`);
-		const draft = matchingPreset(this.draft, this.saved, this.preferred);
-		const draftName = draft ? ` · ${draft.name}` : "";
-		const short = rows < 11 || n < 42;
-		const heading = t("Черновик", "Draft") + clip(draftName, Math.max(0, n - (short ? 19 : 28)));
-		header.push(short ? pair(mint(heading), warm(source)) : rule(mint(heading), this.notice ? warm(this.notice[lang]) : muted(counts)));
+		const heading = mint(`${t("Черновик", "Draft")}${dirty ? "*" : ""} · ${target}`);
+		if (rows < 11) header.push(pair(heading, lavender(clip(profile, Math.floor(n / 2)))));
+		else if (width(heading) + 12 > n || n < 42) header.push(pair(heading, warm(source)));
+		else header.push(rule(heading, this.notice ? warm(this.notice[lang]) : muted(counts)));
 		const bars = this.paint(this.draft, view, columns).rows;
 		if (header.length + Math.max(1, bars.length) + 3 <= rows) show(bars);
 		if (session && this.showZeros && rows >= 15) {
@@ -540,7 +642,7 @@ export class Editor {
 				const edit = segmentFields(id).length ? hint(t("E/У", "E"), t("Настроить", "Edit field")) + "   " : "";
 				const restore = this.canRestore ? hint(t("R/К", "R"), t("Вернуть", "Restore")) : "";
 				footer.push(pair(edit + hint(t("S/Ы", "S"), t("Сохранить", "Save preset")), restore));
-				footer.push(pair(hint("Enter", short ? t("В профиль", "Apply") : t("Применить глобально", "Apply globally")), hint("Esc", t("Отмена", "Cancel"))));
+				footer.push(apply);
 			}
 			if (rows >= 20) footer.unshift("");
 			while (footer.length > 1 && header.length + footer.length >= rows) footer.shift();
@@ -566,19 +668,24 @@ export class Editor {
 				const selected = this.preset(position);
 				// Keep the selected row and both primary actions even for a three-row rule composer.
 				const free = rows - (rows < 10 ? 3 : 4);
-				if (header.length + 2 <= free && !equal(selected.layout, this.draft)) {
-					const selectedBars = this.paint(selected.layout, view, columns).rows;
-					if (header.length + 1 + Math.max(1, selectedBars.length) <= free) {
-						header.push(rule(lavender(t("Просмотр", "Preview")), lavender(selected.name)));
-						show(selectedBars);
-					}
+				const same = equal(selected.layout, this.draft);
+				const selectedBars = !same && header.length + 2 <= free ? this.paint(selected.layout, view, columns).rows : undefined;
+				const showSample = selectedBars && header.length + 1 + Math.max(1, selectedBars.length) <= free;
+				const describe = !wide && rows >= 12 && header.length < free;
+				if (showSample || ((describe || wide) && header.length < free && (!same || selected !== preset))) {
+					header.push(rule(lavender(t("Просмотр", "Preview")), lavender(selected.name)));
+					if (showSample) show(selectedBars);
 				}
-				if (!wide && rows >= 12 && header.length < free) header.push(lavender(this.description(position)));
-				footer.push(pair(`${pick}  ${hint("Space", t("В черновик", "Load into draft"))}`, hint(t("M/Ь", "M"), t("Действия", "Actions"))));
+				if (describe && header.length < free && (showSample || (same && selected === preset))) {
+					header.push(lavender(this.description(position)));
+				}
+				const load = hint("Space", t("В черновик", "Load draft"));
+				const actions = hint(t("M/Ь", "M"), t("Действия", "Actions"));
+				footer.push(n < 36 ? pair(load, warm("M")) : pair(`${hint("↑↓", t("Просмотр", "Preview"))}  ${load}`, actions));
 			} else footer.push(`${pick}   ${hint("←→ / Space", t("Изменить", "Change"))}`);
 			const restore = this.canRestore ? hint(t("R/К", "R"), t("Вернуть исходное", "Restore original")) : "";
 			footer.push(pair(hint(t("S/Ы", "S"), wide ? t("Сохранить черновик", "Save draft as preset") : t("Сохранить", "Save draft")), restore));
-			footer.push(pair(hint("Enter", short ? t("В профиль", "Apply") : t("Применить глобально", "Apply globally")), hint("Esc", t("Отмена", "Cancel"))));
+			footer.push(apply);
 			if (rows < 10) {
 				footer.splice(1, 1);
 				if (rows < 7) footer.shift();

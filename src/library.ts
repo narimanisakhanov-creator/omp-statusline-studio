@@ -1,7 +1,7 @@
 import { hint, mint, muted, pad, warm, white } from "./chrome.ts";
 import type { presetExchange } from "./exchange.ts";
 import type { Words } from "./fields.ts";
-import { importList, libraryMenu } from "./library-panel.ts";
+import { exitMenu, importList, libraryMenu } from "./library-panel.ts";
 import { clip, validName, width, type Layout, type Preset } from "./model.ts";
 import { builtins } from "./presets.ts";
 
@@ -43,10 +43,15 @@ function navigate(index: number, key: string, count: number, page: number) {
 export class LibraryDialogs {
 	private dialog?: Dialog;
 	private page = 1;
+	private exit?: { index: number; draft: boolean; zeros: boolean };
 
 	constructor(private readonly exchange?: Exchange) {}
 
-	get open() { return !!this.dialog; }
+	get open() { return !!this.dialog || !!this.exit; }
+
+	confirmExit(draft: boolean, zeros: boolean) {
+		this.exit = { index: 0, draft, zeros };
+	}
 
 	start(key: string, selected: Preset, personal: boolean) {
 		switch (key) {
@@ -69,12 +74,34 @@ export class LibraryDialogs {
 		}
 	}
 
-	answer(key: string, text: string | undefined, saved: Preset[], selected: Preset, draft: Layout): LibraryEdit | undefined {
-		const dialog = this.dialog!;
+	answer(key: string, text: string | undefined, saved: Preset[], selected: Preset, draft: Layout): (LibraryEdit & { exit?: true }) | "discard" | "saveExit" | undefined {
 		if (key === "escape") {
-			this.dialog = undefined;
+			this.dialog = this.exit = undefined;
 			return;
 		}
+		if (this.exit && !this.dialog) {
+			const exit = this.exit;
+			if (key !== "enter") {
+				exit.index = navigate(exit.index, key, 3, 2);
+				return;
+			}
+			if (exit.index === 1 && exit.draft) {
+				this.start("s", selected, false);
+				return;
+			}
+			this.exit = undefined;
+			return exit.index === 1 ? "saveExit" : exit.index === 2 ? "discard" : undefined;
+		}
+		const edit = this.answerDialog(key, text, saved, selected, draft);
+		if (edit && this.exit) {
+			this.exit = undefined;
+			return { ...edit, exit: true };
+		}
+		return edit;
+	}
+
+	private answerDialog(key: string, text: string | undefined, saved: Preset[], selected: Preset, draft: Layout): LibraryEdit | undefined {
+		const dialog = this.dialog!;
 		const index = saved.indexOf(selected);
 		switch (dialog.kind) {
 			case "menu": {
@@ -150,6 +177,7 @@ export class LibraryDialogs {
 	}
 
 	render(selected: Preset, personal: boolean, lang: 0 | 1, columns: number, rows: number) {
+		if (this.exit && !this.dialog) return exitMenu(this.exit.index, this.exit.draft, this.exit.zeros, lang, columns, rows);
 		const d = this.dialog!;
 		const t = (ru: string, en: string) => lang ? en : ru;
 		const room = Math.max(1, rows - 1);
@@ -164,14 +192,17 @@ export class LibraryDialogs {
 			return lines;
 		}
 		const lines: string[] = [];
+		const noteOnSave = this.exit?.zeros ? t("Цвет и нули не сохранятся", "Zero settings not saved")
+			: this.exit ? t("Без применения в профиль", "No changes to the profile")
+			: t("Примените или выберите сохранение при выходе", "Apply or choose Save on exit to keep changes");
 		let name: string, action: string, note: string;
 		if (d.kind === "name") {
 			const title = { save: t("Имя пресета", "Preset name"), copy: t("Имя копии", "Copy as"), rename: t("Новое имя", "Rename to"), import: t("Импорт", "Import as") }[d.purpose];
 			lines.push(warm(title) + (d.original ? muted("  ·  " + d.original.name) : muted("  ·  1–32")));
 			name = d.text;
 			note = d.error ? warm(d.error[lang]) : muted(d.purpose === "import" ? t("Enter — исходное имя, или введи новое", "Enter keeps the name, or type another")
-				: t("Изменения вступят в силу после применения", "Changes take effect only when you apply"));
-			action = hint("Enter", t("В черновик", "Keep in draft"));
+				: noteOnSave);
+			action = hint("Enter", this.exit ? t("Сохранить и выйти", "Save and exit") : t("В черновик", "Keep in draft"));
 		} else if (d.kind === "message") {
 			lines.push(warm(d.title[lang]));
 			name = d.detail;
@@ -181,8 +212,8 @@ export class LibraryDialogs {
 			const title = d.kind === "replace" ? t("Заменить пресет?", "Replace preset?") : d.kind === "export" ? t("Экспортировать пресет?", "Export preset?") : t("Удалить пресет?", "Delete preset?");
 			lines.push(warm(title));
 			name = d.preset.name;
-			note = muted(d.kind === "export" ? t("Файл создастся сразу: ", "Writes immediately: ") + folder : t("Изменения вступят в силу после применения", "Changes take effect only when you apply"));
-			action = hint("Space", d.kind === "replace" ? t("Заменить", "Replace") : d.kind === "export" ? t("Экспорт", "Export") : t("Удалить", "Delete"));
+			note = muted(d.kind === "export" ? t("Файл создастся сразу: ", "Writes immediately: ") + folder : noteOnSave);
+			action = hint("Space", this.exit ? t("Заменить и выйти", "Replace and exit") : d.kind === "replace" ? t("Заменить", "Replace") : d.kind === "export" ? t("Экспорт", "Export") : t("Удалить", "Delete"));
 		}
 		let line = "";
 		const cells = Math.max(1, columns - 4);

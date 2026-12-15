@@ -6,9 +6,9 @@ import { truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
 import { formatNumber } from "@oh-my-pi/pi-utils";
 import type { StatusBarLook, StatusTopLook } from "@oh-my-pi/pi-coding-agent/ui/status/status-line";
 import type { SegLook } from "@oh-my-pi/pi-coding-agent/ui/status/look";
-import type { Layout, Segment } from "./model.ts";
+import { segments, type Layout, type Segment } from "./model.ts";
 import type { SessionView } from "./session.ts";
-import { emptySegmentHint, segmentLook } from "./session-preview.ts";
+import { emptySegmentReason, segmentLook } from "./session-preview.ts";
 
 // Deliberately detached: V must not disclose a title, path, branch or usage from the open session.
 export const demo: SessionView = {
@@ -49,13 +49,15 @@ export function previewSegment(id: Segment, layout: Layout, columns: number, vie
 
 // omp.exe exposes the registered terminal painters, not ui/status/status-line.tsx.
 // Keep the bridge typed against that SDK and leave clipping, caps, theme and gauge to the host.
-function nodes(layout: Layout, view: SessionView) {
+function nodes(layout: Layout, view: SessionView, slots?: UiNode<"seg">[]) {
 	const { facts, theme } = view;
+	let position = 0;
 	const collect = (ids: Segment[]) => {
-		const visible: { id: Segment; look: SegLook }[] = [];
+		const visible: { id: Segment; look: SegLook; position: number }[] = [];
 		for (const id of ids) {
 			const look = segmentLook(id, layout, facts, theme.symbols);
-			if (look) visible.push({ id, look });
+			if (look) visible.push({ id, look, position });
+			position++;
 		}
 		return visible;
 	};
@@ -64,18 +66,22 @@ function nodes(layout: Layout, view: SessionView) {
 	const count = right.length + Number(agents > 0) + Number(facts.jobs > 0);
 	const out: UiNode<"seg">[] = [];
 	function add(key: string, side: "left" | "right", priority: number, term: SegLook, elastic = false) {
-		out.push(new UiNode("seg", { role: `omp.status.${key}`, side, priority, term, min: elastic ? { w: "8ch" } : undefined }, key));
+		const node = new UiNode("seg", { role: `omp.status.${key}`, side, priority, term, min: elastic ? { w: "8ch" } : undefined }, key);
+		out.push(node);
+		return node;
 	}
-	left.forEach(({ id, look }, index) => {
+	left.forEach(({ id, look, position }, index) => {
 		const path = id === "path";
-		add(id, "left", count + left.length + (path ? 2 : 1 - index), look, path);
+		const node = add(id, "left", count + left.length + (path ? 2 : 1 - index), look, path);
+		if (slots) slots[position] = node;
 	});
 	for (const [key, icon, n] of [["subagent-badge", "agents", agents], ["jobs", "job", facts.jobs]] as const) {
 		if (n) add(key, "right", count - (out.length - left.length), badge(icon, n));
 	}
-	right.forEach(({ id, look }, index) => {
+	right.forEach(({ id, look, position }, index) => {
 		const title = id === "session_name";
-		add(id, "right", right.length + (title ? 0.5 : -index), look, title);
+		const node = add(id, "right", right.length + (title ? 0.5 : -index), look, title);
+		if (slots) slots[position] = node;
 	});
 	return out;
 }
@@ -108,64 +114,157 @@ function gaugeCells({ percent, window, compactions }: StatusTopLook["context"]) 
 
 const contextNode = (node: UiNode) => node.key() === "context_pct" || node.key() === "context_total";
 
-/** The enabled slot in left + right order, not the first matching ID or painted text. */
-export function visibilityHint(layout: Layout, position: number, columns: number, view: SessionView, lang: 0 | 1): string | undefined {
-	const at = (i: number) => i < layout.leftSegments.length ? layout.leftSegments[i] : layout.rightSegments[i - layout.leftSegments.length];
-	const id = at(position);
-	if (!id) return;
+const hints = {
+	space: ["Не хватает места", "Not enough space"],
+	clipped: ["Обрезано по ширине", "Clipped to fit"],
+	band: ["В режиме band название скрыто", "Band hides the session title"],
+	gauge: ["Перенесено в шкалу", "Moved to gauge"],
+	badge: ["Один значок на все копии", "One badge for all copies"],
+	git: ["Скрыто настройками Git", "Hidden by Git settings"],
+	vim: ["Скрыто настройками Vim", "Hidden by Vim settings"],
+	demo: ["Только в демо · V", "Demo only · V"],
+	zero: ["OMP скрывает ноль", "OMP hides zero values"],
+	missing: ["Нет данных в снимке · V Демо", "No data in snapshot · V Demo"],
+	empty: ["Нет данных для показа", "No data to display"],
+} as const;
+type Reason = keyof typeof hints;
+
+// Keep the identity of each enabled slot. Fit each independent bar once, not once per copy.
+function losses(layout: Layout, columns: number, view: SessionView, selected?: number) {
 	const { facts, shape, theme } = view;
 	const { width, box, split } = frame(shape, columns);
 	const band = shape === "band";
 	const filled = band || box;
-	const space = lang ? "Not enough space" : "Не хватает места";
 	return createRoot(dispose => {
 		try {
-			let segs = nodes(layout, view);
-			// Every copy shares its data/options; only fit can drop one copy without dropping the others.
-			let copy = 0;
-			for (let i = 0; i < position; i++) if (at(i) === id) copy++;
-			const selected = id === "subagents" ? segs.find(node => node.key() === "subagent-badge")
-				: segs.find(node => node.key() === id && copy-- === 0);
-			if (!selected) return emptySegmentHint(id, layout, facts, lang);
-			if (band && id === "session_name") return lang ? "Band hides the session title" : "В режиме band название скрыто";
-			if (width <= 0) return space;
-			if (band) segs = segs.filter(node => node.key() !== "session_name");
+			const slots: UiNode<"seg">[] = [];
+			const all = nodes(layout, view, slots);
+			const ids = [...layout.leftSegments, ...layout.rightSegments];
+			const agents = all.find(node => node.key() === "subagent-badge");
+			const jobs = all.find(node => node.key() === "jobs");
+			const firstAgent = ids.indexOf("subagents");
+			if (agents && firstAgent >= 0) slots[firstAgent] = agents;
+			const reasons: (Reason | undefined)[] = [];
+			if (selected !== undefined && !slots[selected]) {
+				const id = ids[selected]!;
+				reasons[selected] = id === "subagents" && agents ? "badge" : emptySegmentReason(id, layout, facts);
+				return { ids, reasons, agents: undefined, jobs: undefined };
+			}
+			let segs = band ? all.filter(node => node.key() !== "session_name") : all;
 			const embedded = filled && layout.contextLine === "embedded" && facts.context.window > 0 && segs.some(contextNode)
-				&& segs.some(node => !contextNode(node) && node.key() !== "subagent-badge" && node.key() !== "jobs");
-			if (embedded && contextNode(selected)) return lang ? "Hidden by embedded gauge" : "Скрыто встроенной шкалой";
+				&& segs.some(node => !contextNode(node) && node !== agents && node !== jobs);
 			if (embedded) segs = segs.filter(node => !contextNode(node));
 			const gap = embedded ? gaugeCells(facts.context) : 0;
 			const caps = filled && !layout.transparent && (layout.separator === "powerline" || layout.separator === "powerline-thin");
 			const cap = caps ? visibleWidth(theme.symbols.symbol("sep.powerlineLeft")) : 0;
-			const side = selected.props().side;
 			const env = staticEnvironment(theme, { now: facts.now });
+			const empty = new Set<UiNode>();
+			const clipped = new Set<UiNode>();
 			const cx: PaintContext = {
 				width, height: undefined, theme, now: env.clock, images: env.images,
-				paint: (node, w, h) => paintNode(env, node, w, h), focused: node => env.focus() === node, hovered: () => undefined,
+				paint: (node, w, h) => {
+					const block = paintNode(env, node, w, h);
+					if (!block.rows[0]) empty.add(node);
+					else if (w < width) clipped.add(node); // fitStatus repaints elastic slots at their reduced width.
+					return block;
+				}, focused: node => env.focus() === node, hovered: () => undefined,
 				reduceMotion: env.reduceMotion(), spinnerInterval: env.spinnerInterval(), hyperlinks: env.hyperlinks(), textSizing: false,
 			};
-			const fit = fitStatus(cx, segs, {
-				groups: split ? side : "both",
-				separatorWidth: separatorWidth(layout.separator, theme, filled),
-				groupExtra: caps ? {
-					left: cap + (band ? visibleWidth(theme.symbols.symbol("sep.powerlineCapLeft")) : 0),
-					right: visibleWidth(theme.symbols.symbol("sep.powerlineRight")),
-				} : undefined,
-				minGap: gap ? ({ segs, leftWidth, rightWidth }) => segs === 1 && leftWidth + rightWidth + gap > width ? 1 : gap : undefined,
-			});
-			const group = side === "right" ? fit.right : fit.left;
-			const slot = group.find(item => item.node === selected);
-			if (!slot) return cx.paint(selected, width).rows.length ? space : lang ? "No data to display" : "Нет данных для показа";
-			// A rule leaves two edge cells. A filled bar always draws at least one gauge cell,
-			// even alongside a single full-width group. Account for the final clip and ellipsis.
-			if (slot === group.at(-1)) {
-				if (split && side === "right" && slot.width <= fit.rightWidth - (width - 2)) return space;
-				if (filled && fit.rightWidth === width && slot.width <= (box ? 2 : 1)) return space;
-				if (box && fit.leftWidth === width && slot.width + cap <= 1) return space;
+			const kept = new Set<UiNode>();
+			let gaugeFits = false;
+			function measure(groups: "both" | "left" | "right") {
+				const fit = fitStatus(cx, segs, {
+					groups,
+					separatorWidth: separatorWidth(layout.separator, theme, filled),
+					groupExtra: caps ? {
+						left: cap + (band ? visibleWidth(theme.symbols.symbol("sep.powerlineCapLeft")) : 0),
+						right: visibleWidth(theme.symbols.symbol("sep.powerlineRight")),
+					} : undefined,
+					minGap: gap ? ({ segs, leftWidth, rightWidth }) => segs === 1 && leftWidth + rightWidth + gap > width ? 1 : gap : undefined,
+				});
+				// The final frame can clip the last segment even if fitStatus kept it.
+				for (const group of [fit.left, fit.right]) {
+					for (const slot of group) {
+						if (slot === group.at(-1)) {
+							// The trailing space pays for the ellipsis; the remaining cut is content.
+							let cut = 0;
+							if (split && group === fit.right) cut = fit.rightWidth - (width - 2);
+							else if (filled && fit.rightWidth === width) cut = box ? 2 : 1;
+							else if (box && fit.leftWidth === width) cut = 1 - cap;
+							if (cut >= slot.width) continue;
+							if (cut > 0) clipped.add(slot.node);
+						}
+						kept.add(slot.node);
+					}
+				}
+				gaugeFits = kept.size > 0 && width - fit.leftWidth - fit.rightWidth >= gap;
 			}
-			if (id === "subagents" && copy > 0) return lang ? "One badge for all copies" : "Один значок на все копии";
+			if (width > 0 && segs.length) {
+				if (!split) measure("both");
+				else if (selected !== undefined) measure(slots[selected]?.props().side === "right" ? "right" : "left");
+				else { measure("left"); measure("right"); }
+			}
+			function reason(node: UiNode): Reason | undefined {
+				if (band && node.key() === "session_name") return "band";
+				if (embedded && contextNode(node)) return gaugeFits ? "gauge" : "space";
+				if (empty.has(node)) return "empty";
+				if (!kept.has(node)) return "space";
+				if (clipped.has(node)) return "clipped";
+			}
+			for (let i = selected ?? 0; i < ids.length; i++) {
+				const id = ids[i]!;
+				const node = slots[i];
+				reasons[i] = node ? reason(node) : id === "subagents" && agents ? "badge" : emptySegmentReason(id, layout, facts);
+				if (selected !== undefined) break;
+			}
+			return { ids, reasons, agents: agents && firstAgent < 0 && reason(agents), jobs: jobs && reason(jobs) };
 		} finally { dispose(); }
 	});
+}
+
+/** The enabled slot in left + right order, not the first matching ID or painted text. */
+export function visibilityHint(layout: Layout, position: number, columns: number, view: SessionView, lang: 0 | 1): string | undefined {
+	if (!Number.isInteger(position) || position < 0 || position >= layout.leftSegments.length + layout.rightSegments.length) return;
+	const reason = losses(layout, columns, view, position).reasons[position];
+	return reason && hints[reason][lang];
+}
+
+const labels = {
+	space: ["Не влезли", "No space"], clipped: ["Обрезано", "Clipped"], zero: ["Нули", "Zero"],
+	missing: ["Нет данных", "No data"], demo: ["Только демо", "Demo only"],
+	settings: ["Настройки", "Settings"], band: ["Скрыто band", "Band hides"], gauge: ["В шкале", "Gauge"], badge: ["Один значок", "One badge"],
+} as const;
+
+export function lossSummary(layout: Layout, cells: number, view: SessionView, lang: 0 | 1): string[] {
+	const { ids, reasons, agents, jobs } = losses(layout, cells, view);
+	const groups = new Map<keyof typeof labels, string[]>();
+	const add = (reason: Reason, label: string) => {
+		const key = reason === "git" || reason === "vim" ? "settings" : reason === "empty" ? "missing" : reason;
+		const group = groups.get(key);
+		if (group) group.push(label);
+		else groups.set(key, [label]);
+	};
+	const total = new Map<Segment, number>(), seen = new Map<Segment, number>();
+	for (const id of ids) total.set(id, (total.get(id) ?? 0) + 1);
+	ids.forEach((id, i) => {
+		const copy = (seen.get(id) ?? 0) + 1;
+		seen.set(id, copy);
+		const reason = reasons[i];
+		if (!reason) return;
+		const name = segments[id][lang];
+		if (reason === "badge") {
+			if (copy === 2) add(reason, `${name} ×${total.get(id)}`);
+		} else if (id === "subagents" && reason === "space") add(reason, lang ? "Subagents badge" : "Значок субагентов");
+		else add(reason, total.get(id)! > 1 ? `${name} #${copy}` : name);
+	});
+	if (agents) add(agents, lang ? "Subagents badge" : "Значок субагентов");
+	if (jobs) add(jobs, lang ? "Jobs badge" : "Значок задач");
+	const lines: string[] = [];
+	for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
+		const names = groups.get(key);
+		if (names) lines.push(`${labels[key][lang]}: ${names.join(", ")}`);
+	}
+	return lines;
 }
 
 export function preview(layout: Layout, columns: number, view: SessionView): string[] {
