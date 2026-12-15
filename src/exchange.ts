@@ -92,8 +92,11 @@ export function presetExchange(agentDir: string) {
 	return {
 		list(): string[] {
 			if (!ready()) return [];
-			return readdirSync(folder).filter(name => safeFilename(name)
-				&& regular(lstatSync(join(folder, name), { throwIfNoEntry: false }))).sort();
+			return readdirSync(folder).filter(name => {
+				if (!safeFilename(name)) return false;
+				const file = lstatSync(join(folder, name), { throwIfNoEntry: false });
+				return regular(file) && file.size <= maxBytes;
+			}).sort();
 		},
 		read(filename: string): Preset {
 			check(safeFilename(filename) && ready());

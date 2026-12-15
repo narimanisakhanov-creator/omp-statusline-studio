@@ -58,6 +58,21 @@ test("repeated exports never replace an existing file or another export", () => 
 	});
 });
 
+test("import lists a 16 KiB preset but skips one extra byte", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		mkdirSync(folder);
+		const preset = { name: "Поток", layout: baseLayout() };
+		const json = JSON.stringify({ version: 1, ...preset });
+		const exact = json + " ".repeat(16 * 1024 - Buffer.byteLength(json));
+		writeFileSync(join(folder, "exact.json"), exact);
+		writeFileSync(join(folder, "large.json"), exact + " ");
+		expect(files.list()).toEqual(["exact.json"]);
+		expect(files.read("exact.json")).toEqual(preset);
+		expect(() => files.read("large.json")).toThrow();
+	});
+});
+
 test("only a bounded v1 preset with section-specific options can be imported", () => {
 	profile((agentDir, folder) => {
 		const files = presetExchange(agentDir);
