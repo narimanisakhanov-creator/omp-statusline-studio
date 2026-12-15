@@ -45,6 +45,32 @@ test("profiles share nothing until a file is copied manually", () => {
 	}));
 });
 
+test("export keeps safe dots distinct from underscores", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const underscored = { name: "Работа 1_2", layout: builtins[0].layout };
+		const dotted = { name: "Работа 1.2", layout: builtins[1].layout };
+		expect(files.write(underscored)).toBe("Работа 1_2.json");
+		expect(files.write(dotted)).toBe("Работа 1.2.json");
+		const names = files.list();
+		expect(names).toContain("Работа 1_2.json");
+		expect(names).toContain("Работа 1.2.json");
+		expect(files.read("Работа 1_2.json")).toEqual(underscored);
+		expect(files.read("Работа 1.2.json")).toEqual(dotted);
+	});
+});
+
+test("export still cleans unsafe dotted names", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		for (const [name, filename] of [["CON.v2", "CON_v2.json"], [".hidden", "_hidden.json"], ["a..b", "a_b.json"]]) {
+			const preset = { name, layout: baseLayout() };
+			expect(files.write(preset)).toBe(filename);
+			expect(files.read(filename)).toEqual(preset);
+		}
+	});
+});
+
 test("repeated exports never replace an existing file or another export", () => {
 	profile((agentDir, folder) => {
 		const files = presetExchange(agentDir);
