@@ -574,6 +574,35 @@ test("Russian shortcuts and Kitty presses switch language without handling relea
 	expect(apply(editor, "\x1b[13;1u").lang).toBe("en");
 });
 
+test("Kitty associated text preserves combining accents and ZWJ sequences in preset names", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "\x1b[101;1;101:769u", "\x1b[0;;128105:8205:128187u", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("e\u0301\u{1F469}\u200D\u{1F4BB}");
+});
+
+test("Kitty associated text never executes its first letter as a shortcut", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "\x1b[108;1;108:769u");
+	expect(screen(editor, 50, 15)).toContain("Draft");
+});
+
+test("Kitty associated text rejects the entire event if a trailing code point is invalid", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "A", "\x1b[98;1;98:55296u", "\x1b[99;1;99:0u", "\x1b[100;1;100:1114112u", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("A");
+});
+
+test("Kitty associated text respects the preset name limit in code points", () => {
+	const full = `\x1b[0;1;${"66376:".repeat(31)}98u`;
+	const exact = new Editor(layout(), [], "en", true);
+	keys(exact, "s", full, "\r");
+	expect(apply(exact).presets[0]!.name).toBe("𐍈".repeat(31) + "b");
+
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", `\x1b[0;1;${"66376:".repeat(1000)}98u`, "A", full, "B", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("AB");
+});
+
 test("saving snapshots the draft, not the highlighted preset; name entry treats shortcuts as text", () => {
 	const saved = [personal()];
 	const editor = new Editor(layout(), saved, "ru", true);

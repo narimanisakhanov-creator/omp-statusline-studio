@@ -80,7 +80,7 @@ function decode(raw: string): { key: string; text?: string } | undefined {
 	let repeat = false;
 	let key: string | undefined;
 	if (raw.length > 1 && raw.startsWith("\x1b")) {
-		const match = /^\x1b(?:\[|O)(\d*)(?::(\d*)(?::\d*)?)?(?:;(\d*)(?::(\d))?)?(?:;(\d+)(?::\d+)*)?([u~ABCDHFZ])$/.exec(raw);
+		const match = /^\x1b(?:\[|O)(\d*)(?::(\d*)(?::\d*)?)?(?:;(\d*)(?::(\d))?)?(?:;(\d+(?::\d+)*))?([u~ABCDHFZ])$/.exec(raw);
 		if (!match) return;
 		const [, code, shiftCode, modifiers, event, text, suffix] = match;
 		const flags = (Number(modifiers || 1) - 1) & 63;
@@ -88,6 +88,18 @@ function decode(raw: string): { key: string; text?: string } | undefined {
 		shifted = flags === 1;
 		repeat = event === "2";
 		if (suffix === "u") {
+			if (text?.includes(":")) {
+				// One extra field detects overflow without splitting an unbounded event.
+				const points = text.split(":", 33);
+				if (points.length > 32) return;
+				let value = "";
+				for (const field of points) {
+					const point = Number(field);
+					if (!point || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return;
+					value += String.fromCodePoint(point);
+				}
+				return { key: "", text: value };
+			}
 			key = code === "57368" ? "refresh" : kittyKeys[Number(code) - 57344];
 			if (!key) {
 				const point = Number(text || (shifted && shiftCode) || code);
