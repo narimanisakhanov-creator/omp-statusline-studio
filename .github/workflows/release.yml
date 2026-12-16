@@ -2,6 +2,9 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      expected_sha:
+        description: 'Full reviewed main commit SHA (required to publish)'
+        type: string
       version:
         description: 'Confirm package.json version (X.Y.Z, no v)'
         type: string
@@ -28,6 +31,8 @@ jobs:
     uses: ./.github/workflows/test.yml
   build:
     needs: verify
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
     runs-on: ubuntu-latest
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -43,6 +48,9 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
+          if [[ "${{ inputs.publish }}" == true ]]; then
+            test "$EXPECTED_SHA" = "$GITHUB_SHA"
+          fi
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bun --no-install scripts/release.ts "$VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/release"
       - id: upload
@@ -53,7 +61,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: build
-    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'narimanisakhanov-creator/omp-statusline-studio'
+    if: inputs.publish && inputs.expected_sha == github.sha && github.ref == 'refs/heads/main' && github.repository == 'narimanisakhanov-creator/omp-statusline-studio'
     runs-on: ubuntu-latest
     permissions:
       contents: write
