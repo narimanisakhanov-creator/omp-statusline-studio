@@ -235,6 +235,39 @@ test("export preserves internal dots when cleaning leading, trailing or repeated
 	});
 });
 
+test("export cleans a trailing stem dot only before canonical copy numbers", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		for (const [name, filename] of [
+			["Dev.", "Dev_.json"],
+			["Dev. (2)", "Dev_ (2).json"],
+			["Dev. (2).json", "Dev_ (3).json"],
+			["Dev. (9)", "Dev_ (9).json"],
+			["Dev. (9)", "Dev_ (10).json"],
+			["v1.2. (99)", "v1.2_ (99).json"],
+			["Dev. (100)", "Dev. (100).json"],
+		]) {
+			const preset = { name, layout: baseLayout() };
+			expect(files.write(preset)).toBe(filename);
+			expect(files.list()).toContain(filename);
+			expect(files.read(filename)).toEqual(preset);
+		}
+	});
+});
+
+test("export skips an occupied cleaned copy number without replacing its layout", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const original = { name: "Dev_ (2)", layout: builtins[0].layout };
+		const copy = { name: "Dev. (2)", layout: builtins[1].layout };
+		expect(files.write(original)).toBe("Dev_ (2).json");
+		expect(files.write(copy)).toBe("Dev_ (3).json");
+		expect(files.list()).toEqual(["Dev_ (2).json", "Dev_ (3).json"]);
+		expect(files.read("Dev_ (2).json")).toEqual(original);
+		expect(files.read("Dev_ (3).json")).toEqual(copy);
+	});
+});
+
 test("export still cleans unsafe dotted names", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
@@ -279,7 +312,7 @@ test("numbered export replaces only the final canonical suffix and keeps filenam
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
 		for (const [name, copy] of [
-			["CON (2)", "CON (3).json"], ["Dev. (9)", "Dev. (10).json"], ["Dev (98)", "Dev (99).json"],
+			["CON (2)", "CON (3).json"], ["Dev (98)", "Dev (99).json"],
 			["Dev (02)", "Dev (02) (2).json"], ["Dev (1)", "Dev (1) (2).json"], ["Dev (100)", "Dev (100) (2).json"],
 			["Dev(2)", "Dev(2) (2).json"], ["(2)", "(2) (2).json"], ["Dev (2) v", "Dev (2) v (2).json"],
 		]) {

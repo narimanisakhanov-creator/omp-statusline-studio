@@ -18,7 +18,7 @@ function filenameStem(title: string): string {
 	if (!suffix) return stripped;
 	const stem = stripped.slice(0, suffix.index).replace(/ +$/, "");
 	const base = stripped === title ? stem.replace(extension, "") || stem : stem;
-	return base + suffix[0];
+	return base.replace(/\.+$/, "_") + suffix[0];
 }
 
 // Storage also accepts OMP snapshots. A portable layout has no preset selector
