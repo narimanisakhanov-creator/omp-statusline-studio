@@ -6,6 +6,7 @@ import { assertLayout } from "./storage.ts";
 
 const maxBytes = 16 * 1024;
 const maxPerSide = 64;
+const maxBaseBytes = 255 - "_ (12345678).json".length;
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const filenameOrder = new Intl.Collator("en", { numeric: true });
 
@@ -109,9 +110,19 @@ export function presetExchange(agentDir: string) {
 		write({ name, layout }: Preset): string {
 			const data = JSON.stringify({ version: 1, ...checkedPreset(name, layout) }, null, 2) + "\n";
 			check(Buffer.byteLength(data) <= maxBytes && ready(true));
-			const title = name.trim().replace(/\p{Zs}/gu, " ");
+			const title = name.normalize("NFC").trim().replace(/\p{Zs}/gu, " ");
 			const stem = title.replace(/\s*\.json$/i, "") || title;
 			let base = stem.replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
+			if (Buffer.byteLength(base) > maxBaseBytes) {
+				let bytes = 0;
+				let end = 0;
+				for (const point of base) {
+					bytes += Buffer.byteLength(point);
+					if (bytes > maxBaseBytes) break;
+					end += point.length;
+				}
+				base = base.slice(0, end);
+			}
 			if (!safeFilename(base + ".json")) {
 				base = base.replace(/^\.+|\.{2,}|\.$/g, "_");
 				if (device.test(base)) base = base.replace(".", "_");

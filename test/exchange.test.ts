@@ -62,6 +62,52 @@ test("export replaces each Unicode space only in filenames without overwriting a
 	});
 });
 
+test("export normalizes only filenames to NFC without overwriting equivalent names", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const decomposed = { name: "Cafe\u0301", layout: builtins[0].layout };
+		const composed = { name: "Café", layout: builtins[1].layout };
+		const first = files.write(decomposed);
+		const second = files.write(composed);
+		expect(first).toBe("Café.json");
+		expect(second).toBe("Café (2).json");
+		expect(files.read(first)).toEqual(decomposed);
+		expect(files.read(second)).toEqual(composed);
+	});
+});
+
+test("export keeps NFC equivalents together when cleanup shortens an expanded name", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const prefix = "\u{1D160}".repeat(20);
+		const decomposed = { name: prefix + "e\u0301", layout: builtins[0].layout };
+		const composed = { name: prefix + "é", layout: builtins[1].layout };
+		const first = files.write(decomposed);
+		const second = files.write(composed);
+		expect(second).toBe(first.slice(0, -5) + " (2).json");
+		expect(first).toMatch(/é\.json$/u);
+		expect(Buffer.byteLength(first)).toBe(182 + 5);
+		expect(files.read(first)).toEqual(decomposed);
+		expect(files.read(second)).toEqual(composed);
+	});
+});
+
+test("export reserves room for collision suffixes when NFC expands a preset name", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const name = "\u{1D160}".repeat(32);
+		const original = { name, layout: builtins[0].layout };
+		const copy = { name, layout: builtins[1].layout };
+		const first = files.write(original);
+		const second = files.write(copy);
+		expect(Buffer.byteLength(first) + Buffer.byteLength(" (12345678)")).toBeLessThanOrEqual(255);
+		expect(Buffer.byteLength(second)).toBeLessThanOrEqual(255);
+		expect(second).toBe(first.slice(0, -5) + " (2).json");
+		expect(files.read(first)).toEqual(original);
+		expect(files.read(second)).toEqual(copy);
+	});
+});
+
 test("export removes only one final JSON extension from a nonempty filename stem", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
