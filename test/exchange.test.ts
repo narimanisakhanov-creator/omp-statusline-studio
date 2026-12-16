@@ -78,6 +78,19 @@ test("export groups presentation selectors with replaced symbols only in filenam
 	});
 });
 
+test("export replaces hash and star keycaps as whole symbols only in filenames", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const layout = builtins[0].layout;
+		const names = ["Dev#\u20e3", "Dev#\ufe0f\u20e3", "Dev*\u20e3", "Dev*\ufe0f\u20e3"];
+		const filenames = names.map(name => files.write({ name, layout }));
+		expect(filenames).toEqual(["Dev_.json", "Dev_ (2).json", "Dev_ (3).json", "Dev_ (4).json"]);
+		expect(filenames.map(filename => files.read(filename).name)).toEqual(names);
+		expect(files.write({ name: "A!#\u20e3*\ufe0f\u20e3!B", layout })).toBe("A_B.json");
+		expect(files.write({ name: "1\ufe0f\u20e32\u20e3", layout })).toBe("1\ufe0f\u20e32\u20e3.json");
+	});
+});
+
 test("export normalizes only filenames to NFC without overwriting equivalent names", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
