@@ -210,6 +210,48 @@ test("repeated exports never replace an existing file or another export", () => 
 	});
 });
 
+test("numbered export continues after the requested copy and skips occupied numbers", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const original = { name: "Dev (2).json", layout: builtins[0].layout };
+		const next = { name: original.name, layout: builtins[1].layout };
+		expect(files.write(original)).toBe("Dev (2).json");
+		expect(files.write(next)).toBe("Dev (3).json");
+		expect(files.write(next)).toBe("Dev (4).json");
+		expect(files.read("Dev (2).json")).toEqual(original);
+		expect(files.read("Dev (3).json")).toEqual(next);
+		expect(files.read("Dev (4).json")).toEqual(next);
+	});
+});
+
+test("numbered export replaces only the final canonical suffix and keeps filenames readable", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		for (const [name, copy] of [
+			["CON (2)", "CON (3).json"], ["Dev. (9)", "Dev. (10).json"], ["Dev (98)", "Dev (99).json"],
+			["Dev (02)", "Dev (02) (2).json"], ["Dev (1)", "Dev (1) (2).json"], ["Dev (100)", "Dev (100) (2).json"],
+			["Dev(2)", "Dev(2) (2).json"], ["(2)", "(2) (2).json"], ["Dev (2) v", "Dev (2) v (2).json"],
+		]) {
+			const preset = { name, layout: baseLayout() };
+			expect(files.write(preset)).toBe(`${name}.json`);
+			expect(files.write(preset)).toBe(copy);
+			expect(files.list()).toContain(copy);
+			expect(files.read(copy)).toEqual(preset);
+		}
+	});
+});
+
+test("numbered export goes straight from copy 99 to a random code", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const preset = { name: "Dev (99)", layout: baseLayout() };
+		expect(files.write(preset)).toBe("Dev (99).json");
+		const copy = files.write(preset);
+		expect(copy).toMatch(/^Dev \([0-9a-f]{8}\)\.json$/);
+		expect(files.read(copy)).toEqual(preset);
+	});
+});
+
 test("export fills the first gap and keeps numbered and legacy copies readable", () => {
 	profile((agentDir, folder) => {
 		const files = presetExchange(agentDir);

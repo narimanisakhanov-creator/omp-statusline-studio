@@ -129,7 +129,13 @@ export function presetExchange(agentDir: string) {
 				if (!safeFilename(base + ".json")) base = "_" + base;
 			}
 			let filename = base + ".json";
-			for (let copy = 2; ; copy++) {
+			const numbered = / \(([2-9]|[1-9]\d)\)$/.exec(base);
+			let copy = 2;
+			if (numbered && numbered.index > 0) {
+				base = base.slice(0, numbered.index);
+				copy = Number(numbered[1]) + 1;
+			}
+			for (;; copy++) {
 				let fd: number;
 				const path = join(folder, filename);
 				try { fd = openSync(path, "wx", 0o600); }
