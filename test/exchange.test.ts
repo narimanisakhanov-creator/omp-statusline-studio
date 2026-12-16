@@ -82,12 +82,17 @@ test("export replaces hash and star keycaps as whole symbols only in filenames",
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
 		const layout = builtins[0].layout;
-		const names = ["Dev#\u20e3", "Dev#\ufe0f\u20e3", "Dev*\u20e3", "Dev*\ufe0f\u20e3"];
+		const names = ["Dev#\u20e3", "Dev#\ufe0f\u20e3", "Dev*\u20e3", "Dev*\ufe0f\u20e3", "Dev#\ufe0e\u20e3", "Dev*\ufe0e\u20e3"];
 		const filenames = names.map(name => files.write({ name, layout }));
-		expect(filenames).toEqual(["Dev_.json", "Dev_ (2).json", "Dev_ (3).json", "Dev_ (4).json"]);
+		expect(filenames).toEqual(["Dev_.json", "Dev_ (2).json", "Dev_ (3).json", "Dev_ (4).json", "Dev_ (5).json", "Dev_ (6).json"]);
 		expect(filenames.map(filename => files.read(filename).name)).toEqual(names);
 		expect(files.write({ name: "A!#\u20e3*\ufe0f\u20e3!B", layout })).toBe("A_B.json");
 		expect(files.write({ name: "1\ufe0f\u20e32\u20e3", layout })).toBe("1\ufe0f\u20e32\u20e3.json");
+		const mixed = { name: "A!#\ufe0e\u20e3*\ufe0e\u20e3!B", layout };
+		expect(files.write(mixed)).toBe("A_B (2).json");
+		expect(files.write(mixed)).toBe("A_B (3).json");
+		expect(files.read("A_B (2).json").name).toBe(mixed.name);
+		expect(files.write({ name: "1\ufe0e\u20e3", layout })).toBe("1\ufe0e\u20e3.json");
 	});
 });
 
