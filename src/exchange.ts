@@ -112,7 +112,8 @@ export function presetExchange(agentDir: string) {
 			const title = name.trim();
 			let base = title.replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
 			if (!safeFilename(base + ".json")) {
-				base = title.replace(/[^\p{L}\p{M}\p{N}_() -]+/gu, "_");
+				base = base.replace(/^\.+|\.{2,}|\.$/g, "_");
+				if (device.test(base)) base = base.replace(".", "_");
 				if (!safeFilename(base + ".json")) base = "_" + base;
 			}
 			let filename = base + ".json";

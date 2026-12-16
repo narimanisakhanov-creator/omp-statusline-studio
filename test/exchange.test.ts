@@ -75,6 +75,21 @@ test("export keeps dots distinct from underscores when cleaning other characters
 	});
 });
 
+test("export preserves internal dots when cleaning leading, trailing or repeated dots", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const cases = [["Dev..v1.2", "Dev_v1.2.json"], [".v1.2", "_v1.2.json"], ["v1.2.", "v1.2_.json"]];
+		for (const [name, filename] of cases) {
+			expect(files.write({ name, layout: baseLayout() })).toBe(filename);
+		}
+		const names = files.list();
+		for (const [name, filename] of cases) {
+			expect(names).toContain(filename);
+			expect(files.read(filename).name).toBe(name);
+		}
+	});
+});
+
 test("export still cleans unsafe dotted names", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
