@@ -60,6 +60,21 @@ test("export keeps safe dots distinct from underscores", () => {
 	});
 });
 
+test("export keeps dots distinct from underscores when cleaning other characters", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const dotted = { name: "Dev: v1.2", layout: builtins[0].layout };
+		const underscored = { name: "Dev: v1_2", layout: builtins[1].layout };
+		expect(files.write(dotted)).toBe("Dev_ v1.2.json");
+		expect(files.write(underscored)).toBe("Dev_ v1_2.json");
+		const names = files.list();
+		expect(names).toContain("Dev_ v1.2.json");
+		expect(names).toContain("Dev_ v1_2.json");
+		expect(files.read("Dev_ v1.2.json")).toEqual(dotted);
+		expect(files.read("Dev_ v1_2.json")).toEqual(underscored);
+	});
+});
+
 test("export still cleans unsafe dotted names", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);

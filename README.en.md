@@ -108,7 +108,7 @@ Load a copied or imported preset with `Space`. `Esc` exits immediately when noth
 
 Locate each profile with `omp config path`. Copy the `.json` from `statusline-presets/` to the same subfolder in the new profile. Create it if needed. Open **Presets** there and press `I`.
 
-- Use a regular file, not a link. File names allow letters, digits, spaces, hyphens and underscores.
+- Use a regular file, not a link. File names allow letters, digits, spaces, hyphens, underscores, parentheses and single dots within the name. Avoid reserved names. On export, Studio replaces other characters with an underscore: `Dev: v1.2` → `Dev_ v1.2.json`. The file contents retain the original preset name.
 - If a name is taken, Studio exports a separate file or asks for a new name on import.
 - Files contain only the format version, preset name and layout. Empty files and files larger than 16 KiB do not appear in the import list. Each side supports up to 64 segments. Version 1.1 libraries need no conversion.
 

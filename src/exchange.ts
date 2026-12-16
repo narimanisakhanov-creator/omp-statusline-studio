@@ -109,9 +109,10 @@ export function presetExchange(agentDir: string) {
 		write({ name, layout }: Preset): string {
 			const data = JSON.stringify({ version: 1, ...checkedPreset(name, layout) }, null, 2) + "\n";
 			check(Buffer.byteLength(data) <= maxBytes && ready(true));
-			let base = name.trim();
+			const title = name.trim();
+			let base = title.replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
 			if (!safeFilename(base + ".json")) {
-				base = base.replace(/[^\p{L}\p{M}\p{N}_() -]+/gu, "_");
+				base = title.replace(/[^\p{L}\p{M}\p{N}_() -]+/gu, "_");
 				if (!safeFilename(base + ".json")) base = "_" + base;
 			}
 			let filename = base + ".json";
