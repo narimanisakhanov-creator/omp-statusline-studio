@@ -12,10 +12,13 @@ const filenameOrder = new Intl.Collator("en", { numeric: true });
 const copySuffix = / \(([2-9]|[1-9]\d)\)$/;
 
 function filenameStem(title: string): string {
-	const suffix = copySuffix.exec(title);
-	const stem = suffix ? title.slice(0, suffix.index) : title;
-	const stripped = stem.replace(/\s*\.json$/i, "");
-	return stripped && stripped !== stem ? stripped + (suffix?.[0] ?? "") : title;
+	const extension = /\s*\.json$/i;
+	const stripped = title.replace(extension, "") || title;
+	const suffix = copySuffix.exec(stripped);
+	if (!suffix) return stripped;
+	const stem = stripped.slice(0, suffix.index).replace(/ +$/, "");
+	const base = stripped === title ? stem.replace(extension, "") || stem : stem;
+	return base + suffix[0];
 }
 
 // Storage also accepts OMP snapshots. A portable layout has no preset selector

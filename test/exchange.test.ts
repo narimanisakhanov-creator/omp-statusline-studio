@@ -136,11 +136,18 @@ test("export removes only one final JSON extension from a nonempty filename stem
 			["  Dev  .JsOn  ", "Dev.json"],
 			["Team.json.json", "Team.json.json"],
 			["Team  .JsOn (99)", "Team (99).json"],
+			["Dev  Team   (2)", "Dev  Team (2).json"],
+			["Prod\u00a0\u202f(99)", "Prod (99).json"],
+			["Stage.JSON\u2003 (10)", "Stage (10).json"],
+			["Dev.json   (01)", "Dev.json   (01).json"],
+			["Dev   (1)", "Dev   (1).json"],
+			["Dev   (100)", "Dev   (100).json"],
 			[".json (2)", "_json (2).json"],
 			["Dev.json (01)", "Dev.json (01).json"],
 			["Dev.json (1)", "Dev.json (1).json"],
 			["Dev.json (100)", "Dev.json (100).json"],
 			["Dev.json (2).json", "Dev.json (2).json"],
+			["Team.json   (2).json", "Team.json (2).json"],
 			["Team.json.v2", "Team.json.v2.json"],
 			[".json", "_json.json"],
 			["CON.json", "_CON.json"],
@@ -153,16 +160,18 @@ test("export removes only one final JSON extension from a nonempty filename stem
 	});
 });
 
-test("export removes JSON before a copy number without overwriting the numbered file", () => {
-	profile(agentDir => {
-		const files = presetExchange(agentDir);
-		const original = { name: "Dev.json (2)", layout: builtins[0].layout };
-		const copy = { name: "Dev.json (2)", layout: builtins[1].layout };
-		expect(files.write(original)).toBe("Dev (2).json");
-		expect(files.write(copy)).toBe("Dev (3).json");
-		expect(files.read("Dev (2).json")).toEqual(original);
-		expect(files.read("Dev (3).json")).toEqual(copy);
-	});
+test("export removes JSON on either side of a copy number without overwriting the numbered file", () => {
+	for (const name of ["Dev.json (2)", "Dev.JSON   (2)", "Dev   (2).JSON", "Dev\u2003 \u00a0(2).json"]) {
+		profile(agentDir => {
+			const files = presetExchange(agentDir);
+			const original = { name, layout: builtins[0].layout };
+			const copy = { name, layout: builtins[1].layout };
+			expect(files.write(original)).toBe("Dev (2).json");
+			expect(files.write(copy)).toBe("Dev (3).json");
+			expect(files.read("Dev (2).json")).toEqual(original);
+			expect(files.read("Dev (3).json")).toEqual(copy);
+		});
+	}
 });
 
 test("export numbers a JSON-suffixed preset without overwriting the plain name", () => {
