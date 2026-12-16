@@ -114,6 +114,12 @@ test("export removes only one final JSON extension from a nonempty filename stem
 		for (const [name, filename] of [
 			["  Dev  .JsOn  ", "Dev.json"],
 			["Team.json.json", "Team.json.json"],
+			["Team  .JsOn (99)", "Team (99).json"],
+			[".json (2)", "_json (2).json"],
+			["Dev.json (01)", "Dev.json (01).json"],
+			["Dev.json (1)", "Dev.json (1).json"],
+			["Dev.json (100)", "Dev.json (100).json"],
+			["Dev.json (2).json", "Dev.json (2).json"],
 			["Team.json.v2", "Team.json.v2.json"],
 			[".json", "_json.json"],
 			["CON.json", "_CON.json"],
@@ -123,6 +129,18 @@ test("export removes only one final JSON extension from a nonempty filename stem
 			expect(files.list()).toContain(filename);
 			expect(files.read(filename)).toEqual(preset);
 		}
+	});
+});
+
+test("export removes JSON before a copy number without overwriting the numbered file", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const original = { name: "Dev.json (2)", layout: builtins[0].layout };
+		const copy = { name: "Dev.json (2)", layout: builtins[1].layout };
+		expect(files.write(original)).toBe("Dev (2).json");
+		expect(files.write(copy)).toBe("Dev (3).json");
+		expect(files.read("Dev (2).json")).toEqual(original);
+		expect(files.read("Dev (3).json")).toEqual(copy);
 	});
 });
 

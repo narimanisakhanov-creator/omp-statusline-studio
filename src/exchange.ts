@@ -9,6 +9,14 @@ const maxPerSide = 64;
 const maxBaseBytes = 255 - "_ (12345678).json".length;
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const filenameOrder = new Intl.Collator("en", { numeric: true });
+const copySuffix = / \(([2-9]|[1-9]\d)\)$/;
+
+function filenameStem(title: string): string {
+	const suffix = copySuffix.exec(title);
+	const stem = suffix ? title.slice(0, suffix.index) : title;
+	const stripped = stem.replace(/\s*\.json$/i, "");
+	return stripped && stripped !== stem ? stripped + (suffix?.[0] ?? "") : title;
+}
 
 // Storage also accepts OMP snapshots. A portable layout has no preset selector
 // and each section supports only its own options, even for boolean values.
@@ -111,8 +119,7 @@ export function presetExchange(agentDir: string) {
 			const data = JSON.stringify({ version: 1, ...checkedPreset(name, layout) }, null, 2) + "\n";
 			check(Buffer.byteLength(data) <= maxBytes && ready(true));
 			const title = name.normalize("NFC").trim().replace(/\p{Zs}/gu, " ");
-			const stem = title.replace(/\s*\.json$/i, "") || title;
-			let base = stem.replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
+			let base = filenameStem(title).replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
 			if (Buffer.byteLength(base) > maxBaseBytes) {
 				let bytes = 0;
 				let end = 0;
@@ -129,7 +136,7 @@ export function presetExchange(agentDir: string) {
 				if (!safeFilename(base + ".json")) base = "_" + base;
 			}
 			let filename = base + ".json";
-			const numbered = / \(([2-9]|[1-9]\d)\)$/.exec(base);
+			const numbered = copySuffix.exec(base);
 			let copy = 2;
 			if (numbered && numbered.index > 0) {
 				base = base.slice(0, numbered.index);

@@ -114,7 +114,7 @@ Locate each profile with `omp config path`. Copy the `.json` from `statusline-pr
 
 - Use a regular file, not a link. File names allow letters, digits, spaces, hyphens, underscores, parentheses and single dots within the name. Avoid reserved names. On export, Studio replaces other characters with an underscore: `Dev: v1.2` → `Dev_ v1.2.json`. Studio also replaces leading dots, trailing dots and runs of consecutive dots with an underscore: `Dev..v1.2` → `Dev_v1.2.json`. Each non-breaking space between words becomes a regular space in the file name, while the JSON retains the original preset name with all its non-breaking spaces.
 - On export, Studio normalizes the file name to Unicode NFC: `e` followed by a combining acute accent and `é` produce the same file stem. Studio shortens long stems to leave room for a copy suffix and extension. The preset name inside the file stays unchanged.
-- Studio doesn't duplicate a trailing `.json` extension: `Dev .JSON` → `Dev.json`.
+- Studio removes one `.json` extension at the end of the name or before a copy number from 2 to 99: `Dev .JSON` → `Dev.json`, `Dev.json (2)` → `Dev (2).json`.
 - If `Dev.json` already exists, Studio saves a copy as `Dev (2).json`. If the name already ends in a copy number from 2 to 99 and the file exists, Studio continues the sequence: `Dev (2).json` → `Dev (3).json`. It skips numbers in use and replaces the number with a random code after 99. On import, Studio asks for a new name if the preset name is taken.
 - Files contain only the format version, preset name and layout. Empty files and files larger than 16 KiB do not appear in the import list. Each side supports up to 64 segments. Version 1.1 libraries need no conversion.
 
