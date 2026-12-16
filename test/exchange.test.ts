@@ -53,7 +53,7 @@ test("export replaces each Unicode space only in filenames without overwriting a
 		const first = files.write(unicode);
 		expect(first).toBe("Dev Team  v1.2.json");
 		const second = files.write(plain);
-		expect(second).not.toBe(first);
+		expect(second).toBe("Dev Team  v1.2 (2).json");
 		const names = files.list();
 		expect(names).toContain(first);
 		expect(names).toContain(second);
@@ -125,9 +125,44 @@ test("repeated exports never replace an existing file or another export", () => 
 		writeFileSync(join(folder, "Dev.json"), "not a preset");
 		const first = files.write({ name: "Dev", layout: builtins[0].layout });
 		const second = files.write({ name: "Dev", layout: builtins[1].layout });
+		expect(first).toBe("Dev (2).json");
+		expect(second).toBe("Dev (3).json");
 		expect(readFileSync(join(folder, "Dev.json"), "utf8")).toBe("not a preset");
 		expect(files.read(first).layout).toEqual(builtins[0].layout);
 		expect(files.read(second).layout).toEqual(builtins[1].layout);
+	});
+});
+
+test("export fills the first gap and keeps numbered and legacy copies readable", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		const old = { name: "Dev", layout: builtins[0].layout };
+		const next = { name: "Dev", layout: builtins[1].layout };
+		mkdirSync(folder);
+		const existing = ["Dev.json", "Dev (2).json", "Dev (4).json", "Dev (abcd1234).json"];
+		for (const name of existing) writeFileSync(join(folder, name), JSON.stringify({ version: 1, ...old }));
+		expect(files.write(next)).toBe("Dev (3).json");
+		const names = files.list();
+		for (const name of existing) {
+			expect(names).toContain(name);
+			expect(files.read(name)).toEqual(old);
+		}
+		expect(names).toContain("Dev (3).json");
+		expect(files.read("Dev (3).json")).toEqual(next);
+	});
+});
+
+test("export uses copy 99 before falling back to an eight-digit UUID prefix", () => {
+	profile((agentDir, folder) => {
+		const files = presetExchange(agentDir);
+		const preset = { name: "Dev", layout: baseLayout() };
+		files.write(preset);
+		for (let n = 2; n < 99; n++) writeFileSync(join(folder, `Dev (${n}).json`), "");
+		expect(files.write(preset)).toBe("Dev (99).json");
+		const fallback = files.write(preset);
+		expect(fallback).toMatch(/^Dev \([0-9a-f]{8}\)\.json$/);
+		expect(files.read(fallback)).toEqual(preset);
+		expect(files.read("Dev (99).json")).toEqual(preset);
 	});
 });
 

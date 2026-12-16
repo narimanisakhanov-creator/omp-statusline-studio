@@ -117,13 +117,14 @@ export function presetExchange(agentDir: string) {
 				if (!safeFilename(base + ".json")) base = "_" + base;
 			}
 			let filename = base + ".json";
-			for (;;) {
+			for (let copy = 2; ; copy++) {
 				let fd: number;
 				const path = join(folder, filename);
 				try { fd = openSync(path, "wx", 0o600); }
 				catch (error) {
 					if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-					filename = `${base} (${randomUUID().slice(0, 8)}).json`;
+					const suffix = copy <= 99 ? copy : randomUUID().slice(0, 8);
+					filename = `${base} (${suffix}).json`;
 					continue;
 				}
 				let created: Stats | undefined;
