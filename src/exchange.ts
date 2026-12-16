@@ -128,7 +128,9 @@ export function presetExchange(agentDir: string) {
 					if (bytes > maxBaseBytes) break;
 					end += point.length;
 				}
-				base = base.slice(0, end);
+				const suffix = copySuffix.exec(base);
+				if (suffix) end = Math.min(end, suffix.index);
+				base = base.slice(0, end) + (suffix?.[0] ?? "");
 			}
 			if (!safeFilename(base + ".json")) {
 				base = base.replace(/^\.+|\.{2,}|\.$/g, "_");
