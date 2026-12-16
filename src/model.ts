@@ -77,6 +77,12 @@ export function width(text: string): number {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+export function dropLastGrapheme(text: string): string {
+	if (!text) return text;
+	const last = graphemes.segment(text).containing(text.length - 1)!;
+	return text.slice(0, last.index);
+}
+
 /** Never split a grapheme or an SGR sequence at a terminal edge. */
 export function clip(text: string, max: number): string {
 	if (max <= 0) return "";

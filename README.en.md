@@ -100,6 +100,8 @@ Press `M` in **Presets** to open **Actions**. These shortcuts also work in the l
 
 `S` creates a preset from your **draft**, not the selected row. To replace a personal preset, enter its name and confirm with `Space`.
 
+When entering a name, press `Backspace` once to delete the entire last character, including a letter with a combining accent or a multi-part emoji.
+
 Load a copied or imported preset with `Space`. `Esc` exits immediately when nothing has changed. Otherwise use `↑` `↓` and `Enter` to keep editing (the default), save the draft as a preset without applying it, or explicitly discard changes. If only the library changed, you can save it and exit. `Esc` in this dialog resumes editing with your undo history intact. Exported files stay on disk.
 
 `Z` undoes a change. `Y` redoes it. Studio keeps the last 64 changes until you exit. Edits in one panel count as one change.

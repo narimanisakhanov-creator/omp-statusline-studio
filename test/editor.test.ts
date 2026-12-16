@@ -585,6 +585,24 @@ test("saving snapshots the draft, not the highlighted preset; name entry treats 
 	expect(saved).toEqual([personal()]);
 });
 
+for (const [label, suffix] of [
+	["combining accent", "e\u0301"],
+	["flag", "\u{1F1E8}\u{1F1E6}"],
+	["ZWJ emoji with skin tone", "\u{1F469}\u{1F3FD}\u200D\u{1F4BB}"],
+] as const) {
+	test(`preset name Backspace removes one complete grapheme: ${label}`, () => {
+		const editor = new Editor(layout(), [], "en", true);
+		keys(editor, "s", ..."Dev", ...suffix, "\x7f", "\r");
+		expect(apply(editor).presets[0]!.name).toBe("Dev");
+	});
+}
+
+test("preset name Backspace removes a lone ASCII character and leaves empty input editable", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "x", "\x7f", "\x7f", ..."Dev", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("Dev");
+});
+
 test("a case-insensitive overwrite needs a separate confirmation; Enter cannot leak through", () => {
 	const saved = [personal()];
 	const cancel = new Editor(layout(), saved, "en", true);

@@ -2,7 +2,7 @@ import { hint, mint, muted, pad, warm, white } from "./chrome.ts";
 import type { presetExchange } from "./exchange.ts";
 import type { Words } from "./fields.ts";
 import { exitMenu, importList, libraryMenu } from "./library-panel.ts";
-import { clip, validName, width, type Layout, type Preset } from "./model.ts";
+import { clip, dropLastGrapheme, validName, width, type Layout, type Preset } from "./model.ts";
 import { builtins } from "./presets.ts";
 
 export type Exchange = ReturnType<typeof presetExchange>;
@@ -142,7 +142,7 @@ export class LibraryDialogs {
 					: { kind: "save", index: saved.indexOf(dialog.preset), preset: { name: dialog.preset.name, layout: draft } };
 			case "name": {
 				if (key === "backspace") {
-					dialog.text = dialog.text.replace(/.$/u, "");
+					dialog.text = dropLastGrapheme(dialog.text);
 					dialog.error = undefined;
 				} else if (key === "enter") {
 					if (dialog.error) return;
