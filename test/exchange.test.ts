@@ -171,6 +171,11 @@ test("export removes only one final JSON extension from a nonempty filename stem
 			["Dev  Team   (2)", "Dev  Team (2).json"],
 			["Prod\u00a0\u202f(99)", "Prod (99).json"],
 			["Stage.JSON\u2003 (10)", "Stage (10).json"],
+			["Dev ( 9).JSON", "Dev (9).json"],
+			["Dev (10 ).json", "Dev (10).json"],
+			["Prod.json (\u00a0 98\u202f)", "Prod (98).json"],
+			["Team.json ( 99 ).json", "Team.json (99).json"],
+			["Dev ( 2 ) ( 4 )", "Dev ( 2 ) (4).json"],
 			["Dev.json   (01)", "Dev.json   (01).json"],
 			["Dev   (1)", "Dev   (1).json"],
 			["Dev   (100)", "Dev   (100).json"],
@@ -193,7 +198,7 @@ test("export removes only one final JSON extension from a nonempty filename stem
 });
 
 test("export removes JSON on either side of a copy number without overwriting the numbered file", () => {
-	for (const name of ["Dev.json (2)", "Dev.JSON   (2)", "Dev   (2).JSON", "Dev\u2003 \u00a0(2).json"]) {
+	for (const name of ["Dev.json (2)", "Dev.json ( 2 )", "Dev.JSON   (2)", "Dev   (2).JSON", "Dev\u2003 \u00a0(2).json"]) {
 		profile(agentDir => {
 			const files = presetExchange(agentDir);
 			const original = { name, layout: builtins[0].layout };
@@ -344,6 +349,8 @@ test("numbered export replaces only the final canonical suffix and keeps filenam
 			["CON (2)", "CON (3).json"], ["Dev (98)", "Dev (99).json"],
 			["Dev (02)", "Dev (02) (2).json"], ["Dev (1)", "Dev (1) (2).json"], ["Dev (100)", "Dev (100) (2).json"],
 			["Dev(2)", "Dev(2) (2).json"], ["(2)", "(2) (2).json"], ["Dev (2) v", "Dev (2) v (2).json"],
+			["Dev ( 01 )", "Dev ( 01 ) (2).json"], ["Dev ( 1 )", "Dev ( 1 ) (2).json"],
+			["Dev ( 100 )", "Dev ( 100 ) (2).json"], ["Dev( 2 )", "Dev( 2 ) (2).json"],
 		]) {
 			const preset = { name, layout: baseLayout() };
 			expect(files.write(preset)).toBe(`${name}.json`);
