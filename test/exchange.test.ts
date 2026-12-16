@@ -62,6 +62,22 @@ test("export replaces each Unicode space only in filenames without overwriting a
 	});
 });
 
+test("export groups presentation selectors with replaced symbols only in filenames", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const plain = { name: "Dev\u2764", layout: builtins[0].layout };
+		const emoji = { name: "Dev\u2764\ufe0f", layout: builtins[1].layout };
+		const first = files.write(plain);
+		const second = files.write(emoji);
+		expect(first).toBe("Dev_.json");
+		expect(second).toBe("Dev_ (2).json");
+		expect(files.read(first)).toEqual(plain);
+		expect(files.read(second)).toEqual(emoji);
+		expect(files.write({ name: "Dev\u2764\ufe0e\u2764\ufe0f", layout: plain.layout })).toBe("Dev_ (3).json");
+		expect(files.write({ name: "1\ufe0f", layout: plain.layout })).toBe("1\ufe0f.json");
+	});
+});
+
 test("export normalizes only filenames to NFC without overwriting equivalent names", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);

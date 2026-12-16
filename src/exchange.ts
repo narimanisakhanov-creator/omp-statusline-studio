@@ -123,7 +123,7 @@ export function presetExchange(agentDir: string) {
 			const data = JSON.stringify({ version: 1, ...checkedPreset(name, layout) }, null, 2) + "\n";
 			check(Buffer.byteLength(data) <= maxBytes && ready(true));
 			const title = name.normalize("NFC").trim().replace(/\p{Zs}/gu, " ");
-			let base = filenameStem(title).replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
+			let base = filenameStem(title).replace(/(?:[^\p{L}\p{M}\p{N}_(). -][\uFE0E\uFE0F]*)+/gu, "_");
 			if (Buffer.byteLength(base) > maxBaseBytes) {
 				let bytes = 0;
 				let end = 0;
