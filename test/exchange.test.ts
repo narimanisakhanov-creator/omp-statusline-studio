@@ -45,6 +45,23 @@ test("profiles share nothing until a file is copied manually", () => {
 	}));
 });
 
+test("export replaces each Unicode space only in filenames without overwriting a matching export", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const unicode = { name: "Dev\u00a0Team\u202f\u00a0v1.2", layout: builtins[0].layout };
+		const plain = { name: "Dev Team  v1.2", layout: builtins[1].layout };
+		const first = files.write(unicode);
+		expect(first).toBe("Dev Team  v1.2.json");
+		const second = files.write(plain);
+		expect(second).not.toBe(first);
+		const names = files.list();
+		expect(names).toContain(first);
+		expect(names).toContain(second);
+		expect(files.read(first)).toEqual(unicode);
+		expect(files.read(second)).toEqual(plain);
+	});
+});
+
 test("export keeps safe dots distinct from underscores", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
