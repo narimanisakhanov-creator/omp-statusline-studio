@@ -102,7 +102,7 @@ Press `M` in **Presets** to open **Actions**. These shortcuts also work in the l
 
 If your terminal sends several code points in one keystroke using the Kitty keyboard protocol, Studio inserts the full sequence into the name. Press `Backspace` once to delete the entire last character, including a letter with a combining accent or a multi-part emoji.
 
-While entering a preset name, press `Ctrl+U` to clear the field and dismiss any validation error. The dialog stays open so you can type a new name or press `Esc` to cancel.
+While entering a preset name, press `Ctrl+W` to delete the last word and any trailing spaces, keeping the spaces before the word. `Ctrl+U` clears the entire field. Both shortcuts dismiss any validation error and leave the dialog open. Press `Esc` to cancel.
 
 Load a copied or imported preset with `Space`. `Esc` exits immediately when nothing has changed. Otherwise use `↑` `↓` and `Enter` to keep editing (the default), save the draft as a preset without applying it, or explicitly discard changes. If only the library changed, you can save it and exit. `Esc` in this dialog resumes editing with your undo history intact. Exported files stay on disk.
 

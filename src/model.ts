@@ -83,6 +83,17 @@ export function dropLastGrapheme(text: string): string {
 	return text.slice(0, last.index);
 }
 
+export function dropLastWord(text: string): string {
+	let start = 0;
+	let afterSpace = true;
+	for (const { segment, index } of graphemes.segment(text)) {
+		const space = /^\s/u.test(segment);
+		if (afterSpace && !space) start = index;
+		afterSpace = space;
+	}
+	return text.slice(0, start);
+}
+
 /** Never split a grapheme or an SGR sequence at a terminal edge. */
 export function clip(text: string, max: number): string {
 	if (max <= 0) return "";

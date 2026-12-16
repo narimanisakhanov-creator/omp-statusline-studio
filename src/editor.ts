@@ -76,6 +76,7 @@ const shortcuts: Record<string, string> = {
 // Keep text separate from shortcuts: a Cyrillic name must survive the keyboard mapping.
 function decode(raw: string): { key: string; text?: string } | undefined {
 	if (raw === "\x15") return { key: "clearName" };
+	if (raw === "\x17") return { key: "eraseWord" };
 	if (raw.startsWith("\x1b[200~") && raw.endsWith("\x1b[201~")) return { key: "", text: raw.slice(6, -6) };
 	let shifted = false;
 	let repeat = false;
@@ -85,8 +86,9 @@ function decode(raw: string): { key: string; text?: string } | undefined {
 		if (!match) return;
 		const [, code, shiftCode, modifiers, event, text, suffix] = match;
 		const flags = (Number(modifiers || 1) - 1) & 63;
-		if (flags === 4 && raw[1] === "[" && suffix === "u" && code === "117" && !text && (!event || event === "1")) {
-			return { key: "clearName" };
+		if (flags === 4 && raw[1] === "[" && suffix === "u" && !text && (!event || event === "1")) {
+			if (code === "117") return { key: "clearName" };
+			if (code === "119") return { key: "eraseWord" };
 		}
 		if (event === "3" || flags > 1) return;
 		shifted = flags === 1;
@@ -406,7 +408,7 @@ export class Editor {
 		const stroke = decode(raw);
 		if (!stroke) return;
 		const { key, text } = stroke;
-		if (key === "clearName" && !this.dialogs.naming) return;
+		if ((key === "clearName" || key === "eraseWord") && !this.dialogs.naming) return;
 		if (this.saveError !== undefined) {
 			if (key === "escape" || key === "enter") this.saveError = undefined;
 			return;

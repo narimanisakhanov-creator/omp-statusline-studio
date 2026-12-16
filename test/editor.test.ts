@@ -632,6 +632,63 @@ test("preset name Backspace removes a lone ASCII character and leaves empty inpu
 	expect(apply(editor).presets[0]!.name).toBe("Dev");
 });
 
+for (const [label, erase] of [
+	["raw", "\x17"],
+	["Kitty", "\x1b[119;5u"],
+	["Kitty press", "\x1b[119;5:1u"],
+	["Kitty Num Lock", "\x1b[119;133u"],
+	["Kitty Caps Lock", "\x1b[119;69:1u"],
+	["Kitty alternate codes and both locks", "\x1b[119:87:119;197u"],
+] as const) {
+	test(`preset name Ctrl+W removes one word and trailing spaces, keeping the separator and dialog: ${label}`, () => {
+		const editor = new Editor(layout(), [], "en", true);
+		keys(editor, "s", ..."Dev  ");
+		const prefix = screen(editor, 80, 20);
+		keys(editor, ..."тест-v2! \u00a0", "\x1b[200~bad\nname\x1b[201~");
+		expect(screen(editor, 80, 20)).toContain("printable");
+		keys(editor, erase);
+		expect(screen(editor, 80, 20)).toBe(prefix);
+		keys(editor, ..."New", "\r");
+		expect(apply(editor).presets[0]!.name).toBe("Dev  New");
+	});
+}
+
+test("preset name Ctrl+W preserves a complete separator grapheme and removes a joined word", () => {
+	const editor = new Editor(layout(), [], "ru", true);
+	keys(editor, "s", ..."Cafe\u0301\u2003\u0301\u{1F469}\u200D\u{1F4BB}x", "\x17", "Я", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("Cafe\u0301\u2003\u0301Я");
+});
+
+test("preset name Ctrl+W can erase through the first word and leaves empty input editable", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", ..."One Two", "\x17", "\x17", "\x17", ..."Dev", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("Dev");
+});
+
+test("preset name Ctrl+W requires a primary CSI-u Ctrl press without associated text", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "A", "\x1bO119;5u", "\x1b[119;5~", "\x1b[97:65:119;5u", "\x1b[119;5:0u", "\x1b[119;5:2u", "\x1b[119;5:3u",
+		"\x1b[119;3u", "\x1b[119;6u", "\x1b[119;7u", "\x1b[119;13u", "\x1b[119;5;23u", "\x1b[119;5;119:769u", "w", "\x1b[119;1u", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("Aww");
+});
+
+test("preset name Ctrl+W never runs from pasted or Kitty associated text", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "A", "\x1b[200~\x17\x1b[201~", "B", "\x1b[97;1;23u", "C", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("ABC");
+});
+
+test("preset name Ctrl+W leaves a cancelled rename and the editor outside name entry unchanged", () => {
+	const saved = [personal()];
+	const editor = new Editor(layout(), saved, "en", true);
+	keys(editor, end);
+	const before = screen(editor, 80, 20);
+	keys(editor, "\x17", "\x1b[119;5u", "n", ..."New", "\x17", esc);
+	expect(screen(editor, 80, 20)).toBe(before);
+	expect(saved).toEqual([personal()]);
+	clean(editor);
+});
+
 for (const [label, clear] of [
 	["raw", "\x15"],
 	["Kitty", "\x1b[117;5u"],
