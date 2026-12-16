@@ -109,7 +109,8 @@ export function presetExchange(agentDir: string) {
 				if (!safeFilename(name)) return false;
 				const file = lstatSync(join(folder, name), { throwIfNoEntry: false });
 				return regular(file) && file.size > 0 && file.size <= maxBytes;
-			}).sort((a, b) => filenameOrder.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0));
+			}).sort((a, b) => filenameOrder.compare(a.slice(0, -".json".length), b.slice(0, -".json".length))
+				|| (a < b ? -1 : a > b ? 1 : 0));
 		},
 		read(filename: string): Preset {
 			check(safeFilename(filename) && ready());

@@ -369,6 +369,19 @@ test("export uses copy 99 before falling back to an eight-digit UUID prefix", ()
 	});
 });
 
+test("import lists originals before numbered copies, ignoring only the final JSON extension", () => {
+	profile((agentDir, folder) => {
+		mkdirSync(folder);
+		const json = JSON.stringify({ version: 1, name: "Dev", layout: baseLayout() });
+		for (const name of ["Dev (10).json", "Dev (2).json", "Dev.json", "Dev.v10.json", "Dev.v2 (2).JSON", "Dev.v2.JsOn"]) {
+			writeFileSync(join(folder, name), json);
+		}
+		expect(presetExchange(agentDir).list()).toEqual([
+			"Dev.json", "Dev (2).json", "Dev (10).json", "Dev.v2.JsOn", "Dev.v2 (2).JSON", "Dev.v10.json",
+		]);
+	});
+});
+
 test("import lists filenames numerically with string order for ties", () => {
 	profile((agentDir, folder) => {
 		mkdirSync(folder);
