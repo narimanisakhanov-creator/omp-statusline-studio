@@ -62,6 +62,37 @@ test("export replaces each Unicode space only in filenames without overwriting a
 	});
 });
 
+test("export removes only one final JSON extension from a nonempty filename stem", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		for (const [name, filename] of [
+			["  Dev  .JsOn  ", "Dev.json"],
+			["Team.json.json", "Team.json.json"],
+			["Team.json.v2", "Team.json.v2.json"],
+			[".json", "_json.json"],
+			["CON.json", "_CON.json"],
+		]) {
+			const preset = { name, layout: baseLayout() };
+			expect(files.write(preset)).toBe(filename);
+			expect(files.list()).toContain(filename);
+			expect(files.read(filename)).toEqual(preset);
+		}
+	});
+});
+
+test("export numbers a JSON-suffixed preset without overwriting the plain name", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const plain = { name: "Dev", layout: builtins[0].layout };
+		const suffixed = { name: "Dev.json", layout: builtins[1].layout };
+		expect(files.write(plain)).toBe("Dev.json");
+		expect(files.write(suffixed)).toBe("Dev (2).json");
+		expect(files.list()).toContain("Dev (2).json");
+		expect(files.read("Dev.json")).toEqual(plain);
+		expect(files.read("Dev (2).json")).toEqual(suffixed);
+	});
+});
+
 test("export keeps safe dots distinct from underscores", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);

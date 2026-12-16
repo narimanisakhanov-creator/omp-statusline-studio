@@ -110,7 +110,8 @@ export function presetExchange(agentDir: string) {
 			const data = JSON.stringify({ version: 1, ...checkedPreset(name, layout) }, null, 2) + "\n";
 			check(Buffer.byteLength(data) <= maxBytes && ready(true));
 			const title = name.trim().replace(/\p{Zs}/gu, " ");
-			let base = title.replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
+			const stem = title.replace(/\s*\.json$/i, "") || title;
+			let base = stem.replace(/[^\p{L}\p{M}\p{N}_(). -]+/gu, "_");
 			if (!safeFilename(base + ".json")) {
 				base = base.replace(/^\.+|\.{2,}|\.$/g, "_");
 				if (device.test(base)) base = base.replace(".", "_");
