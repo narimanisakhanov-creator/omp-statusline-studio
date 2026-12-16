@@ -166,6 +166,25 @@ test("shortening an NFC-expanded export keeps the copy number and continues from
 	});
 });
 
+test("shortening a copy cleans a newly exposed dot or space before numbering", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const symbol = "\u{1D160}";
+		const stem = "_\u{1D165}\u{1D16E}".repeat(26);
+		for (const [separator, ending] of [[".", "_"], [" ", ""]] as const) {
+			const name = symbol.repeat(26) + separator + symbol + " (2)";
+			const original = { name, layout: builtins[0].layout };
+			const copy = { name, layout: builtins[1].layout };
+			const first = files.write(original);
+			const second = files.write(copy);
+			expect(first).toBe(stem + ending + " (2).json");
+			expect(second).toBe(stem + ending + " (3).json");
+			expect(files.read(first)).toEqual(original);
+			expect(files.read(second)).toEqual(copy);
+		}
+	});
+});
+
 test("export removes only one final JSON extension from a nonempty filename stem", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);

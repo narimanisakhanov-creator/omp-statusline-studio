@@ -133,8 +133,10 @@ export function presetExchange(agentDir: string) {
 					end += segment.length;
 				}
 				const suffix = copySuffix.exec(base);
-				if (suffix) end = Math.min(end, suffix.index);
-				base = (base.slice(0, end) || "_") + (suffix?.[0] ?? "");
+				if (suffix) {
+					const stem = base.slice(0, Math.min(end, suffix.index)).trimEnd().replace(/\.+$/, "_");
+					base = (stem || "_") + suffix[0];
+				} else base = base.slice(0, end) || "_";
 			}
 			if (!safeFilename(base + ".json")) {
 				base = base.replace(/^\.+|\.{2,}|\.$/g, "_");
