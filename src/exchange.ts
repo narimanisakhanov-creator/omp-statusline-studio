@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { join, resolve } from "node:path";
-import { validName, type Layout, type Preset } from "./model.ts";
+import { graphemes, validName, type Layout, type Preset } from "./model.ts";
 import { assertLayout } from "./storage.ts";
 
 const maxBytes = 16 * 1024;
@@ -126,14 +126,14 @@ export function presetExchange(agentDir: string) {
 			if (Buffer.byteLength(base) > maxBaseBytes) {
 				let bytes = 0;
 				let end = 0;
-				for (const point of base) {
-					bytes += Buffer.byteLength(point);
+				for (const { segment } of graphemes.segment(base)) {
+					bytes += Buffer.byteLength(segment);
 					if (bytes > maxBaseBytes) break;
-					end += point.length;
+					end += segment.length;
 				}
 				const suffix = copySuffix.exec(base);
 				if (suffix) end = Math.min(end, suffix.index);
-				base = base.slice(0, end) + (suffix?.[0] ?? "");
+				base = (base.slice(0, end) || "_") + (suffix?.[0] ?? "");
 			}
 			if (!safeFilename(base + ".json")) {
 				base = base.replace(/^\.+|\.{2,}|\.$/g, "_");

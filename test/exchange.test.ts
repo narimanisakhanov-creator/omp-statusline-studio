@@ -96,10 +96,13 @@ test("export reserves room for collision suffixes when NFC expands a preset name
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
 		const name = "\u{1D160}".repeat(32);
+		// NFC yields a symbol and two combining marks; filename cleanup replaces the symbol.
+		const stem = "_\u{1D165}\u{1D16E}".repeat(26);
 		const original = { name, layout: builtins[0].layout };
 		const copy = { name, layout: builtins[1].layout };
 		const first = files.write(original);
 		const second = files.write(copy);
+		expect(first).toBe(stem + ".json");
 		expect(Buffer.byteLength(first) + Buffer.byteLength(" (12345678)")).toBeLessThanOrEqual(255);
 		expect(Buffer.byteLength(second)).toBeLessThanOrEqual(255);
 		expect(second).toBe(first.slice(0, -5) + " (2).json");
@@ -116,8 +119,8 @@ test("shortening an NFC-expanded export keeps the copy number and continues from
 			const original = { name, layout: builtins[0].layout };
 			const copy = { name, layout: builtins[1].layout };
 			const first = files.write(original);
-			expect(first.endsWith(suffix + ".json")).toBe(true);
-			const stem = first.slice(0, -suffix.length - 5);
+			const stem = "_\u{1D165}\u{1D16E}".repeat(26);
+			expect(first).toBe(stem + suffix + ".json");
 			const second = files.write(copy);
 			expect(second.startsWith(stem)).toBe(true);
 			expect(second.slice(stem.length)).toMatch(next);

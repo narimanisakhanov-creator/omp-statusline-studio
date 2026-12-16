@@ -75,7 +75,7 @@ export function width(text: string): number {
 	return Bun.stringWidth(text);
 }
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+export const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 export function dropLastGrapheme(text: string): string {
 	if (!text) return text;
