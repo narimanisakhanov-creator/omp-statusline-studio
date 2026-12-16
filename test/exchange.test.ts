@@ -145,6 +145,26 @@ test("export reserves room for collision suffixes when NFC expands a preset name
 	});
 });
 
+test("shortening an unnumbered export cleans spaces and exposed dots before the extension and copy number", () => {
+	profile(agentDir => {
+		const files = presetExchange(agentDir);
+		const symbol = "\u{1D160}";
+		const stem = "_\u{1D165}\u{1D16E}".repeat(26);
+		// The expanded prefix takes 234 bytes, leaving four bytes before the next grapheme.
+		for (const [separator, ending] of [["    ", ""], [".   ", "_"]] as const) {
+			const name = symbol.repeat(26) + separator + symbol;
+			const original = { name, layout: builtins[0].layout };
+			const copy = { name, layout: builtins[1].layout };
+			const first = files.write(original);
+			const second = files.write(copy);
+			expect(first).toBe(stem + ending + ".json");
+			expect(second).toBe(stem + ending + " (2).json");
+			expect(files.read(first)).toEqual(original);
+			expect(files.read(second)).toEqual(copy);
+		}
+	});
+});
+
 test("shortening an NFC-expanded export keeps the copy number and continues from it", () => {
 	profile(agentDir => {
 		const files = presetExchange(agentDir);
