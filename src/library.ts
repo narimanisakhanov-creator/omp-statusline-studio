@@ -48,6 +48,7 @@ export class LibraryDialogs {
 	constructor(private readonly exchange?: Exchange) {}
 
 	get open() { return !!this.dialog || !!this.exit; }
+	get naming() { return this.dialog?.kind === "name"; }
 
 	confirmExit(draft: boolean, zeros: boolean) {
 		this.exit = { index: 0, draft, zeros };
@@ -141,8 +142,8 @@ export class LibraryDialogs {
 				return dialog.kind === "delete" ? { kind: "delete", index }
 					: { kind: "save", index: saved.indexOf(dialog.preset), preset: { name: dialog.preset.name, layout: draft } };
 			case "name": {
-				if (key === "backspace") {
-					dialog.text = dropLastGrapheme(dialog.text);
+				if (key === "backspace" || key === "clearName") {
+					dialog.text = key === "clearName" ? "" : dropLastGrapheme(dialog.text);
 					dialog.error = undefined;
 				} else if (key === "enter") {
 					if (dialog.error) return;

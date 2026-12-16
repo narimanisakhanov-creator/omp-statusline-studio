@@ -632,6 +632,56 @@ test("preset name Backspace removes a lone ASCII character and leaves empty inpu
 	expect(apply(editor).presets[0]!.name).toBe("Dev");
 });
 
+for (const [label, clear] of [
+	["raw", "\x15"],
+	["Kitty", "\x1b[117;5u"],
+	["Kitty press", "\x1b[117;5:1u"],
+	["Kitty Num Lock", "\x1b[117;133u"],
+	["Kitty Caps Lock", "\x1b[117;69:1u"],
+	["Kitty alternate codes", "\x1b[117:85:117;5u"],
+] as const) {
+	test(`preset name Ctrl+U clears the input and error without closing the dialog: ${label}`, () => {
+		const editor = new Editor(layout(), [], "en", true);
+		keys(editor, "s");
+		const empty = screen(editor, 80, 20);
+		keys(editor, ..."Old", "\x1b[200~bad\nname\x1b[201~");
+		expect(screen(editor, 80, 20)).toContain("printable");
+		keys(editor, clear);
+		expect(screen(editor, 80, 20)).toBe(empty);
+		keys(editor, ..."New", "\r");
+		expect(apply(editor).presets).toEqual([{ name: "New", layout: layout() }]);
+	});
+}
+
+test("preset name Ctrl+U ignores releases, repeats and other modifiers, and keeps ordinary u as text", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "A", "\x1b[117;5:3u", "\x1b[117;5:2u", "\x1b[117;3u", "\x1b[117;6u", "u", "\x1b[117;1u", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("Auu");
+});
+
+test("preset name Ctrl+U requires CSI-u, primary code 117 and a press without associated text", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "A", "\x1bO117;5u", "\x1b[117;5~", "\x1b[97:65:117;5u", "\x1b[117;5:0u", "\x1b[117;5;21u", "\x1b[117;5;117:769u", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("A");
+});
+
+test("preset name Ctrl+U never runs from pasted or Kitty associated text", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "s", "A", "\x1b[200~\x15\x1b[201~", "B", "\x1b[97;1;21u", "C", "\r");
+	expect(apply(editor).presets[0]!.name).toBe("ABC");
+});
+
+test("preset name Ctrl+U leaves a cancelled rename and the editor outside name entry unchanged", () => {
+	const saved = [personal()];
+	const editor = new Editor(layout(), saved, "en", true);
+	keys(editor, end);
+	const before = screen(editor, 80, 20);
+	keys(editor, "\x15", "\x1b[117;5u", "n", ..."New", "\x15", esc);
+	expect(screen(editor, 80, 20)).toBe(before);
+	expect(saved).toEqual([personal()]);
+	clean(editor);
+});
+
 test("a case-insensitive overwrite needs a separate confirmation; Enter cannot leak through", () => {
 	const saved = [personal()];
 	const cancel = new Editor(layout(), saved, "en", true);
