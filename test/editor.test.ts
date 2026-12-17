@@ -271,6 +271,44 @@ test("previous application reserves visible differences ahead of bars and loss r
 	expect(editor.input(" ")).toEqual({ type: "previous", lang: "en" });
 });
 
+for (const lang of ["ru", "en"] as const) {
+	test(`previous application keeps the model width across repeated resize in ${lang}`, () => {
+		const current = layout();
+		const previous: Layout = {
+			...personal().layout, separator: "powerline-thin", transparent: !current.transparent,
+			sessionAccent: !current.sessionAccent, showHookStatus: !current.showHookStatus,
+			segmentOptions: { model: { display: "full", showProvider: true, maxLength: 9007199254740991, showThinkingLevel: false } },
+		};
+		const editor = new Editor(current, [], lang, true, {}, { layout: previous, showZeros: true, zeroColor: "warning" });
+		keys(editor, "\t", right);
+		const draft = screen(editor, 100, 24);
+		keys(editor, "p");
+		const first = screen(editor, 22, 7);
+		expect(screen(editor, 40, 9)).toContain(lang === "ru" ? "Слева" : "Left");
+		expect(screen(editor, 22, 7)).toBe(first);
+		keys(editor, down, down, " ");
+		const taller = screen(editor, 22, 11);
+		expect(taller).not.toContain("Space");
+		let page = screen(editor, 22, 7);
+		expect(page).not.toBe(first);
+		for (const line of page.split("\n").slice(1, 4)) expect(taller).toContain(line);
+		for (let i = 0; i < 20 && !page.includes("9007199254740991"); i++) {
+			keys(editor, down, " ");
+			page = screen(editor, 22, 7);
+		}
+		expect(page).toContain("9007199254740991");
+		expect(page).not.toContain("Space");
+		for (let i = 0; i < 2; i++) {
+			expect(screen(editor, 40, 9)).toContain("9007199254740991");
+			expect(screen(editor, 22, 7)).toBe(page);
+			expect(screen(editor, 22, 9)).toContain("9007199254740991");
+			expect(screen(editor, 22, 7)).toBe(page);
+		}
+		keys(editor, " ", esc);
+		expect(screen(editor, 100, 24)).toBe(draft);
+	});
+}
+
 test("previous application requires reviewing uncut values at 22 columns, even after queued keys and resize", () => {
 	const previous: Layout = { ...personal().layout, separator: "powerline-thin", segmentOptions: { model: { maxLength: 9007199254740991 } } };
 	const editor = new Editor(layout(), [], "ru", false, {}, { layout: previous, showZeros: true, zeroColor: "warning" });
@@ -304,8 +342,8 @@ test("previous application requires reviewing uncut values at 22 columns, even a
 		keys(editor, " ");
 	}
 	expect(screen(editor, 120, 32)).toContain("Space Вернуть");
-	expect(screen(editor, 22, 7)).toBe(initial);
-	keys(editor, " ");
+	expect(screen(editor, 22, 7)).toBe(page);
+	keys(editor, "\x1b[A", " ");
 	const normal = screen(editor, 120, 32);
 	for (const label of ["Текущая", "Предыдущая", "Space Вернуть", "Esc Отмена", "Внимание", "9007199254740991"]) expect(normal).toContain(label);
 	expect(editor.input(" ")).toEqual({ type: "previous", lang: "ru" });

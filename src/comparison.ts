@@ -63,9 +63,12 @@ export class Comparison {
 	private last = 0;
 	private source?: string;
 	private changes?: { lang: 0 | 1; lines: string[] };
+	private changesWidth = 0;
 
 	canRestore = false;
-	private pageRows = 0;
+	private pageSize = 0;
+	private pageAnchor = 0;
+	private lineStarts?: number[];
 	private pagePending = false;
 
 	constructor(private requested?: number, private readonly canJump = true, private canUndo = false,
@@ -74,8 +77,13 @@ export class Comparison {
 	input(key: string, view = this.targetView) {
 		if (key === "escape" || (key === "enter" && !this.overview)) return "close";
 		if (this.previous) {
-			if (!this.pagePending && (key === "up" || key === "down")) {
-				this.offset = Math.min(this.last, Math.max(0, this.offset + (key === "up" ? -1 : 1)));
+			if (this.pageSize && !this.pagePending && (key === "up" || key === "down")) {
+				const next = Math.min(this.last, Math.max(0, this.offset + (key === "up" ? -1 : 1)));
+				// Use the last displayed geometry even when resize precedes the redraw.
+				if (next !== this.offset) {
+					this.offset = next;
+					this.pageAnchor = this.lineStarts![next * this.pageSize]!;
+				}
 				this.pagePending = true;
 				this.canRestore = false;
 			}
@@ -192,20 +200,25 @@ export class Comparison {
 		if (this.previous) {
 			const n = columns - 2;
 			this.canRestore = this.pagePending = false;
+			const oldSize = this.pageSize;
+			this.pageSize = 0;
 			if (rows < 1 || n < 1) return [];
 			const cancel = hint("Esc", lang ? "Cancel" : "Отмена");
 			const restore = hint("Space", lang ? "Restore" : "Вернуть");
 			const heading = lang ? "Current → Previous" : "Текущая → Предыдущая";
 			if (rows < 7 || width(heading) > n) {
-				this.pageRows = 0;
 				return [" " + clip(cancel, n)];
 			}
-			if (this.widths[0] !== columns || this.pageRows !== rows || this.changes?.lang !== lang) {
+			const rewrap = this.widths[0] !== columns || this.changes?.lang !== lang;
+			if (rewrap) {
 				this.widths = [columns];
-				this.pageRows = rows;
-				this.offset = 0;
+				if (this.changes?.lang !== lang) this.pageAnchor = 0;
 				const lines: string[] = [];
-				const append = (value: string) => {
+				const starts = this.lineStarts ??= [];
+				starts.length = 0;
+				let sourceEnd = 0;
+				const append = (value: string, partEnd = sourceEnd) => {
+					starts.push(partEnd - value.length);
 					while (width(value) > n) {
 						let end = 0, split = 0;
 						for (const ch of value) {
@@ -216,34 +229,42 @@ export class Comparison {
 						const cut = split || end;
 						lines.push(value.slice(0, cut).trimEnd());
 						value = value.slice(cut).trimStart();
+						starts.push(partEnd - value.length);
 					}
 					lines.push(value);
 				};
 				for (const text of differences(before, after, lang, true)) {
+					sourceEnd += text.length;
 					let rest = text;
 					const separator = rest.indexOf(" · ");
 					if (separator > 0 && separator < rest.indexOf("  ") && width(rest.split("  ")[0]!) > n) {
-						append(rest.slice(0, separator));
+						append(rest.slice(0, separator), sourceEnd - rest.length + separator);
 						rest = rest.slice(separator + 3);
 					}
 					const labelEnd = rest.indexOf("  ");
 					if (labelEnd > 0 && width(rest.split(" → ")[0]!) > n) {
-						append(rest.slice(0, labelEnd));
+						append(rest.slice(0, labelEnd), sourceEnd - rest.length + labelEnd);
 						rest = rest.slice(labelEnd + 2);
 					}
 					const arrow = rest.indexOf(" → ");
 					if (arrow > 0 && width(rest) > n && width(rest.slice(0, arrow)) <= n) {
-						lines.push(rest.slice(0, arrow));
+						append(rest.slice(0, arrow), sourceEnd - rest.length + arrow);
 						rest = rest.slice(arrow + 1);
 					}
 					append(rest);
 				}
 				this.changes = { lang, lines };
 			}
-			const changes = this.changes.lines;
+			const changes = this.changes!.lines;
 			const combined = width(restore) + width(cancel) + 2 <= n;
 			const count = rows - (combined ? 3 : 4);
-			this.last = Math.max(0, Math.ceil(changes.length / count) - 1);
+			this.pageSize = count;
+			if (rewrap || oldSize !== count) {
+				this.last = Math.max(0, Math.ceil(changes.length / count) - 1);
+				// Never round the anchor itself: reflow may put it midway through a page.
+				this.offset = 0;
+				while (this.offset < this.last && this.lineStarts![(this.offset + 1) * count]! <= this.pageAnchor) this.offset++;
+			}
 			this.canRestore = changes.length > 0 && this.offset === this.last;
 			const page = changes.slice(this.offset * count, (this.offset + 1) * count);
 			if (!changes.length) page.push(lang ? "No display changes" : "Нет изменений");
@@ -345,8 +366,8 @@ export class Comparison {
 		}
 		const room = rows - lines.length - footerRows;
 		if (room > 0) {
-			if (this.changes?.lang !== lang || this.pageRows !== columns) {
-				this.pageRows = columns;
+			if (this.changes?.lang !== lang || this.changesWidth !== columns) {
+				this.changesWidth = columns;
 				const details = differences(before, after, lang).flatMap(line => {
 					if (width(line) <= n || n < 1) return [line];
 					const parts: string[] = [];
