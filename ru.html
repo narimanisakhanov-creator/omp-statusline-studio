@@ -46,6 +46,7 @@
     "license": "https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE"
   }
   </script>
+  <script defer src="/metrics.js"></script>
   <script defer src="studio.js"></script>
 </head>
 <body>
@@ -63,10 +64,10 @@
   <section class="hero" aria-labelledby="headline">
     <div class="intro">
       <h1 id="headline">Настрой строку состояния OMP</h1>
-      <p>Оставь ветку Git слева, а счётчик токенов перенеси вправо. В редакторе для Oh My Pi есть шесть готовых пресетов.</p>
+      <p>Выбери один из шести пресетов в Oh My Pi или расставь сегменты здесь и скачай свой вариант в JSON.</p>
       <div class="actions">
-        <a class="primary" href="#install">Установить</a>
-        <a href="#builder">Собрать пресет</a>
+        <a class="primary" href="#install">Выбрать готовый</a>
+        <a href="#builder">Собрать свой</a>
       </div>
     </div>
     <figure>
@@ -101,7 +102,9 @@
           <pre><code id="cmd2">/statusline ru</code></pre>
         </div>
       </div>
-      <p>В редакторе <kbd>Пробел</kbd> загрузит пресет в черновик. <kbd>Enter</kbd> применит его ко всему профилю. <kbd>Esc</kbd> закроет редактор без сохранения.</p>
+      <h3>Готовый пресет · файл не нужен</h3>
+      <p>В разделе <strong>Пресеты</strong> выбери <strong id="ready-preset">Forge</strong> стрелками <kbd>↑</kbd> <kbd>↓</kbd>. Нажми <kbd>Пробел</kbd>, чтобы загрузить его в черновик. Нажимай <kbd>Enter</kbd> в главном окне редактора, только если хочешь применить строку ко всему профилю.</p>
+      <p id="import-shortcut" hidden>Уже скачал JSON? <a href="#import-help">Импортируй свой пресет</a>.</p>
     </section>
     <section id="demo" tabindex="-1" aria-labelledby="demo-title">
       <h2 id="demo-title">Сравни две строки</h2>
@@ -114,7 +117,7 @@
 
   <section id="builder" tabindex="-1" aria-labelledby="builder-title">
     <h2 id="builder-title">Собери свой пресет</h2>
-    <p>Выбери сегмент, чтобы переместить его. Это схема раскладки, а не эмуляция OMP.</p>
+    <p>Начни с Flow. Выбери сегмент и перемести его или добавь новый. Схема и файл создаются в браузере. Профиль OMP не меняется.</p>
     <p id="builder-fallback">Включи JavaScript для скачивания JSON или <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.md#свой-пресет">создай пресет в Studio</a>.</p>
     <form id="layout-builder" aria-labelledby="builder-title" hidden>
       <div id="segment-map">
@@ -164,9 +167,10 @@
         <details id="import-help">
           <summary>Как импортировать в Studio</summary>
           <ol>
-            <li>Выполни <code>omp config path</code>, чтобы найти папку профиля. Положи скачанный файл в подпапку <code>statusline-presets/</code>. Если её нет, создай.</li>
-            <li>Открой <code>/statusline ru</code>. В разделе <strong>Пресеты</strong> нажми <kbd>I</kbd> (<kbd>Ш</kbd>), выбери файл клавишей <kbd>Enter</kbd> и подтверди или измени имя.</li>
-            <li>Загрузи пресет клавишей <kbd>Пробел</kbd>. В главном окне редактора нажми <kbd>Enter</kbd>, чтобы сохранить и применить его.</li>
+            <li>Если нужно, <a href="#install">установи Studio</a>. В терминале выполни <code>omp config path</code> для нужного профиля.</li>
+            <li>В папке по этому пути создай подпапку <code>statusline-presets/</code>, если её нет. Скопируй туда из «Загрузок» <code data-import-file>скачанный файл .json</code>. Если браузер добавил номер, выбирай файл с этим номером.</li>
+            <li>В новой сессии OMP открой <code>/statusline ru</code>. В разделе <strong>Пресеты</strong> нажми <kbd>I</kbd> (<kbd>Ш</kbd>), выбери файл стрелками <kbd>↑</kbd> <kbd>↓</kbd> и нажми <kbd>Enter</kbd>. Ещё раз нажми <kbd>Enter</kbd>, чтобы оставить имя, или введи новое, если оно занято.</li>
+            <li>Нажми <kbd>Пробел</kbd>, чтобы увидеть раскладку в черновике. Для применения к профилю нажми <kbd>Enter</kbd> в главном окне. Для выхода без сохранения нажми <kbd>Esc</kbd> и выбери <strong>Отбросить и выйти</strong>.</li>
           </ol>
         </details>
         <button type="reset" id="reset-flow">Вернуть Flow</button>
@@ -177,7 +181,7 @@
 <footer>
   <p>Покажи свой пресет или задай вопрос в <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions">GitHub Discussions</a>.</p>
   <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml">Сообщить об ошибке</a>
-  <span>Проверено с OMP 19.6.0 и 19.6.1</span>
+  <span>OMP 19.6.0 и 19.6.1 · Импорт и применение также проверены на Windows с 19.7.1</span>
   <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">Лицензия MIT</a>
 </footer>
 <dialog id="zoom" aria-labelledby="zoom-title">

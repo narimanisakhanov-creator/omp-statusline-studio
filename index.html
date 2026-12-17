@@ -46,6 +46,7 @@
     "license": "https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE"
   }
   </script>
+  <script defer src="/metrics.js"></script>
   <script defer src="studio.js"></script>
 </head>
 <body>
@@ -63,10 +64,10 @@
   <section class="hero" aria-labelledby="headline">
     <div class="intro">
       <h1 id="headline">Arrange your OMP status line</h1>
-      <p>Keep your Git branch on the left and tokens on the right. Preview six presets in Oh My Pi.</p>
+      <p>Choose one of six presets in Oh My Pi, or arrange the segments here and take a JSON file with you.</p>
       <div class="actions">
-        <a class="primary" href="#install">Install Studio</a>
-        <a href="#builder">Build a preset</a>
+        <a class="primary" href="#install">Use a built-in preset</a>
+        <a href="#builder">Build my own</a>
       </div>
     </div>
     <figure>
@@ -101,7 +102,9 @@
           <pre><code id="cmd2">/statusline en</code></pre>
         </div>
       </div>
-      <p>In the editor, <kbd>Space</kbd> loads a preset into your draft. <kbd>Enter</kbd> applies it to your entire profile. <kbd>Esc</kbd> exits without saving.</p>
+      <h3>Built-in preset · no file needed</h3>
+      <p>In <strong>Presets</strong>, use <kbd>↑</kbd> <kbd>↓</kbd> to preview <strong id="ready-preset">Forge</strong>. Press <kbd>Space</kbd> to load it into the draft. Only press <kbd>Enter</kbd> in the main editor if you want to apply it to the whole profile.</p>
+      <p id="import-shortcut" hidden>Already downloaded a JSON file? <a href="#import-help">Import your preset</a>.</p>
     </section>
     <section id="demo" tabindex="-1" aria-labelledby="demo-title">
       <h2 id="demo-title">From Flow to Dev</h2>
@@ -117,8 +120,8 @@
   </div>
 
   <section id="builder" tabindex="-1" aria-labelledby="builder-title">
-    <h2 id="builder-title">Build a preset</h2>
-    <p>Select a segment to move it. This is a layout diagram, not an OMP emulator.</p>
+    <h2 id="builder-title">Build your own preset</h2>
+    <p>Start from Flow. Select a segment to move it or add a new one. The diagram and download stay in your browser and never change your OMP profile.</p>
     <p id="builder-fallback">Enable JavaScript to build a JSON file here, or <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.en.md#create-a-preset">create a preset in Studio</a>.</p>
     <form id="layout-builder" aria-labelledby="builder-title" hidden>
       <div id="segment-map">
@@ -168,9 +171,10 @@
         <details id="import-help">
           <summary>Import into Studio</summary>
           <ol>
-            <li>Run <code>omp config path</code> to find your profile. Put the downloaded file in its <code>statusline-presets/</code> folder. Create the folder if needed.</li>
-            <li>Open <code>/statusline en</code>. In <strong>Presets</strong>, press <kbd>I</kbd>, choose the file with <kbd>Enter</kbd>, then confirm or change the name.</li>
-            <li>Press <kbd>Space</kbd> to load the imported preset. In the main editor, press <kbd>Enter</kbd> to save and apply it.</li>
+            <li><a href="#install">Install Studio</a> if needed. Run <code>omp config path</code> in a terminal for the target profile.</li>
+            <li>In the folder it prints, create <code>statusline-presets/</code> if missing. Copy <code data-import-file>the downloaded .json file</code> there from Downloads. If your browser added a number, use that filename.</li>
+            <li>In a new OMP session, open <code>/statusline en</code>. In <strong>Presets</strong>, press <kbd>I</kbd>, select the file with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd>. Keep the name with <kbd>Enter</kbd> or type a new one if it’s taken.</li>
+            <li>Press <kbd>Space</kbd> to preview your layout in the draft. To apply it to the profile, press <kbd>Enter</kbd> in the main editor. To leave without saving, press <kbd>Esc</kbd> and choose <strong>Discard changes and exit</strong>.</li>
           </ol>
         </details>
         <button type="reset" id="reset-flow">Reset to Flow</button>
@@ -181,7 +185,7 @@
 <footer>
   <p>Share your preset or ask a question in <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions">GitHub Discussions</a>.</p>
   <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml">Report a bug</a>
-  <span>Tested with OMP 19.6.0 and 19.6.1</span>
+  <span>OMP 19.6.0 and 19.6.1 · Import and apply also checked on Windows with 19.7.1</span>
   <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">MIT license</a>
 </footer>
 <dialog id="zoom" aria-labelledby="zoom-title">

@@ -7,6 +7,10 @@ const presets = document.querySelectorAll('[data-preset]');
 const zoom = document.querySelector('#zoom');
 const large = zoom.querySelector('img');
 
+function metric(event) {
+  document.dispatchEvent(new CustomEvent('jimmy:metric', { detail: { event } }));
+}
+
 function navigateChoices(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const item = event.target;
@@ -41,6 +45,7 @@ for (const button of presets) {
   button.addEventListener('click', () => {
     if (button.getAttribute('aria-pressed') === 'true') return;
     for (const item of presets) item.setAttribute('aria-pressed', item === button);
+    document.querySelector('#ready-preset').textContent = button.textContent;
     screenImage.src = `${button.dataset.preset}-${lang}.png`;
     screenImage.alt = button.dataset.alt;
     expand.href = screenImage.src;
@@ -70,6 +75,7 @@ const video = document.querySelector('#demo video');
 const videoError = document.querySelector('.video-error');
 video.addEventListener('error', () => { videoError.hidden = false; });
 video.addEventListener('loadeddata', () => { videoError.hidden = true; });
+video.addEventListener('playing', () => metric('demo_start'), { once: true });
 
 for (const button of document.querySelectorAll('[data-copy]')) {
   const code = document.getElementById(button.dataset.copy);
@@ -81,6 +87,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
     try {
       await navigator.clipboard.writeText(code.textContent);
       feedback.textContent = text('Copied', 'Скопировано');
+      if (code.id === 'cmd0' || code.id === 'cmd1') metric('install_copy');
     } catch {
       const range = document.createRange();
       range.selectNodeContents(code);
@@ -141,6 +148,28 @@ function initBuilder() {
   const download = form.querySelector('#download');
   const status = form.querySelector('#download-status');
   const help = form.querySelector('#import-help');
+  const file = help.querySelector('[data-import-file]');
+  const fileHint = file.textContent;
+  let edited = false;
+
+  function openImportHelp() {
+    if (location.hash === '#import-help') help.open = true;
+  }
+  window.addEventListener('hashchange', openImportHelp);
+
+  function clearDownload() {
+    status.textContent = '';
+    file.textContent = fileHint;
+  }
+
+  function changed() {
+    if (!edited) {
+      edited = true;
+      metric('builder_change');
+    }
+    if (status.textContent) clearDownload();
+  }
+
   const maxPerSide = 64;
   let selected;
 
@@ -187,43 +216,50 @@ function initBuilder() {
       selection.textContent = text('Add a segment to download a preset.', 'Добавь сегмент, чтобы скачать пресет.');
     }
     if (active.disabled && form.contains(active)) (selected || choice).focus();
-    status.textContent = '';
   }
 
   function restoreFlow() {
     left.replaceChildren(slot('model'), slot('token_rate'), slot('token_total'));
     right.replaceChildren(slot('time_spent'), slot('time'));
     name.setCustomValidity('');
+    clearDownload();
     help.open = false;
     select(left.lastElementChild);
   }
 
   earlier.addEventListener('click', () => {
     selected.previousElementSibling.before(selected);
+    changed();
     select(selected);
   });
   later.addEventListener('click', () => {
     selected.nextElementSibling.after(selected);
+    changed();
     select(selected);
   });
   switchSide.addEventListener('click', () => {
     (selected.parentElement === left ? right : left).append(selected);
+    changed();
     select(selected);
   });
   remove.addEventListener('click', () => {
     const neighbor = selected.nextElementSibling || selected.previousElementSibling;
     selected.remove();
+    changed();
     select(neighbor || left.firstElementChild || right.firstElementChild);
   });
   for (const [button, side] of [[addLeft, left], [addRight, right]]) {
     button.addEventListener('click', () => {
       const item = slot(choice.value);
       side.append(item);
+      changed();
       select(item);
     });
   }
   form.addEventListener('reset', restoreFlow);
-  form.addEventListener('input', () => { status.textContent = ''; });
+  form.addEventListener('input', event => {
+    if (event.target !== choice) changed();
+  });
   name.addEventListener('input', () => name.setCustomValidity(''));
 
   function ids(side) {
@@ -257,13 +293,18 @@ function initBuilder() {
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = `${text('Preset file', 'Файл пресета')}: ${link.download}`;
+    file.textContent = link.download;
+    status.textContent = `${text('Check Downloads', 'Проверь «Загрузки»')}: ${link.download}`;
     help.open = true;
+    status.scrollIntoView({ block: 'start' });
+    metric('preset_download');
   });
 
   restoreFlow();
   document.querySelector('#builder-fallback').hidden = true;
   form.hidden = false;
+  document.querySelector('#import-shortcut').hidden = false;
+  openImportHelp();
 }
 
 initBuilder();

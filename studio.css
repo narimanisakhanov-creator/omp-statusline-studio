@@ -81,6 +81,8 @@ figcaption { font-size: .94rem; margin-top: 12px; color: var(--dim) }
 .guide { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start }
 .commands, video { width: 100%; border: 1px solid var(--line); border-radius: var(--radius); margin-block: 24px }
 .commands { background: var(--surface) }
+#install h3 { font-weight: 600; color: var(--ink) }
+#install p + p { margin-top: 12px }
 .command { padding: 8px 20px 16px }
 .command + .command { border-top: 1px solid var(--line) }
 .strip { flex-wrap: wrap; gap: 0 12px; font-size: .94rem; color: var(--dim) }
@@ -118,7 +120,11 @@ input, select { display: block; width: 100%; min-width: 0; font-size: 1rem; colo
 .after-export { align-items: start; justify-content: space-between; gap: 0 16px; flex-wrap: wrap; margin-top: 12px }
 #reset-flow { color: var(--dim) }
 summary { color: var(--mint); padding-block: 10px; min-height: 44px; width: fit-content }
-#download-status:not(:empty) { margin-top: 12px; overflow-wrap: anywhere; color: var(--mint) }
+#download-status:not(:empty) { padding-top: 16px; overflow-wrap: anywhere; color: var(--mint); font-family: var(--mono) }
+#import-help { min-width: 0 }
+#import-help[open] { flex: 1 1 42rem }
+#import-help ol { max-width: 76ch }
+#import-help [data-import-file] { color: var(--mint) }
 
 footer { border-top: 1px solid var(--line); font-size: .94rem; color: var(--dim); gap: 16px 32px; flex-wrap: wrap; padding-block: 32px 40px }
 footer p { margin-inline-end: auto }
