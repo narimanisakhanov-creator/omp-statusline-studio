@@ -6,7 +6,7 @@ import { inspectorWidth, segmentPanel, type SegmentSlot } from "./segment-panel.
 import { segmentMap } from "./segment-map.ts";
 import { isDeepStrictEqual as equal } from "node:util";
 import { builtins } from "./presets.ts";
-import { demo, preview, previewSegment, visibilityHint } from "./preview.ts";
+import { demo, preview, previewSegment, resetPreview, visibilityHint } from "./preview.ts";
 import { Comparison, zeroColors, zeroLabel, type LineState, type ZeroColor } from "./comparison.ts";
 import type { SessionView } from "./session.ts";
 import { zeroLine } from "./zeros.ts";
@@ -71,7 +71,7 @@ const controls: Record<string, string> = {
 };
 const kittyKeys = ["escape", "enter", "tab", "backspace", "insert", "delete", "left", "right", "up", "down", "pageUp", "pageDown", "home", "end"];
 const shortcuts: Record<string, string> = {
-	з: "p",
+	з: "p", е: "t",
 	д: "l", ы: "s", в: "d", к: "r", м: "v", у: "e", "=": "+", ь: "m", с: "c", т: "n", ч: "x", ш: "i", я: "z", н: "y", и: "b",
 };
 
@@ -131,7 +131,7 @@ function decode(raw: string): { key: string; text?: string } | undefined {
 	}
 	const letter = raw.length === 1 ? raw.toLowerCase() : "";
 	const shortcut = shortcuts[letter] ?? letter;
-	if (repeat && ["e", " ", "s", "d", "x", "b", "r", "p"].includes(shortcut)) return { key: "", text: raw };
+	if (repeat && ["e", " ", "s", "d", "x", "b", "r", "p", "t"].includes(shortcut)) return { key: "", text: raw };
 	return { key: shortcut, text: raw };
 }
 
@@ -175,6 +175,8 @@ export class Editor {
 	private session?: SessionView;
 	private readonly refresh?: () => SessionView;
 	private demo = false;
+	private showDemoResets = false;
+	private resetLines?: { lang: 0 | 1; compact: boolean; lines: string[] };
 	private readonly painted = new WeakMap<Layout, Painted>();
 	private sample: SessionView;
 
@@ -495,6 +497,9 @@ export class Editor {
 		const tab = this.tab;
 		const index = this.cursor[tab];
 		switch (key) {
+			case "t":
+				if (tab === "segments" && (this.demo || !this.session)) this.showDemoResets = !this.showDemoResets;
+				return;
 			case "escape": case "enter": {
 				const layout = this.layoutChanged, zeros = this.zerosChanged;
 				const preset = this.draftPreset(layout);
@@ -685,7 +690,24 @@ export class Editor {
 		else if (width(heading) + 12 > n || n < 42) header.push(pair(heading, warm(source)));
 		else header.push(rule(heading, this.notice ? warm(this.notice[lang]) : muted(counts)));
 		const bars = this.paint(this.draft, view, columns).rows;
-		if (header.length + Math.max(1, bars.length) + 3 <= rows) show(bars);
+		const resetControl = !session && !dialog && this.tab === "segments" && !this.inspector;
+		const compactResets = n < 27;
+		let resets: string[] | undefined;
+		if (resetControl && this.showDemoResets) {
+			if (this.resetLines?.lang !== lang || this.resetLines.compact !== compactResets) {
+				this.resetLines = { lang, compact: compactResets, lines: resetPreview(lang, compactResets) };
+			}
+			resets = this.resetLines.lines;
+			// Reserve the toggle, selected segment and three action rows before showing the native bar.
+			const space = rows - header.length - 5;
+			if (space < resets.length + Math.max(1, bars.length)) {
+				const packed = resets.join("  ");
+				if (width(packed) <= n) resets = [packed];
+			}
+			while (header.length && header.length + resets.length + 5 > rows) header.pop();
+		}
+		const reserve = resets ? resets.length + 5 : 3;
+		if (header.length + Math.max(1, bars.length) + reserve <= rows) show(bars);
 		if (session && this.showZeros && rows >= 15) {
 			const zeros = this.zeros(session, this.draft, this.zeroColor, n);
 			if (zeros) header.push(zeros);
@@ -712,7 +734,18 @@ export class Editor {
 				footer.push(apply);
 			}
 			if (rows >= 20) footer.unshift("");
-			while (footer.length > 1 && header.length + footer.length >= rows) footer.shift();
+			const panelRows = resets ? resets.length + 1 : 0;
+			while (footer.length > 1 && header.length + panelRows + footer.length >= rows) footer.shift();
+			if (resetControl && rows > header.length + footer.length + 1) {
+				const state = resets ? mint(t("Вкл", "On")) : muted(t("Выкл", "Off"));
+				const name = compactResets ? t("Сбросы", "Free resets") : n >= 34 ? t("Бесплатные сбросы лимита", "Free limit resets") : t("Бесплатные сбросы", "Free limit resets");
+				if (resets && (n < 18 || header.length + panelRows + footer.length >= rows)) {
+					header.push(hint("T", t("Нужно 20×6", "Need 20×6")));
+				} else {
+					header.push(pair(hint(t("T/Е", "T"), name), state));
+					if (resets) for (const line of resets) header.push(lavender(line));
+				}
+			}
 			if (rows >= 20) header.push("");
 			const bar = this.paint(this.draft, view, columns);
 			if (bar.selected?.position !== position || bar.selected.lang !== lang) {

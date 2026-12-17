@@ -10,6 +10,13 @@ import { segments, type Layout, type Segment } from "./model.ts";
 import type { SessionView } from "./session.ts";
 import { emptySegmentReason, segmentLook } from "./session-preview.ts";
 
+type Reset = { type: "A" | "B"; expires: string };
+const demoResets: readonly Reset[] = [
+	{ type: "A", expires: "2026-12-24" },
+	{ type: "B", expires: "2026-12-22" },
+	{ type: "A", expires: "2026-12-20" },
+];
+
 // Deliberately detached: V must not disclose a title, path, branch or usage from the open session.
 export const demo: SessionView = {
 	shape: "band", get theme() { return currentTheme(); },
@@ -23,11 +30,35 @@ export const demo: SessionView = {
 		usage: { input: 36_000, output: 6_000, cacheRead: 24_000, cacheWrite: 6_000, cost: 0.84, premiumRequests: 0,
 			agentCache: { input: 5_000, cacheRead: 24_000, cacheWrite: 1_000 } }, usingSubscription: false, tokensPerSecond: 64,
 		promptCache: { state: "warm", inferred: false, tier: "short", touchedAt: 0, cachedTokens: 24_000, nextTokens: 48_000 },
-		quota: { fiveHour: { percent: 27, resetMinutes: 180 }, resetCredits: { bankedCount: 2, redeemableCount: 2 } },
+		quota: { fiveHour: { percent: 27, resetMinutes: 180 },
+			resetCredits: { bankedCount: demoResets.length, redeemableCount: demoResets.length } },
 		treePosition: { branch: { index: 2, count: 4 }, ahead: 0 }, collab: { role: "host", participantCount: 3 }, stream: { viewers: 2 },
 		now: new Date(2026, 0, 1, 14, 32, 8).getTime(), activeMs: 728_000, subagents: 0, jobs: 0, hooks: ["lint"],
 	},
 };
+
+// ISO calendar dates sort chronologically without a timezone conversion.
+export function resetPreview(lang: 0 | 1, compact: boolean, resets: readonly Reset[] = demoResets): string[] {
+	const groups = new Map<string, string[]>();
+	const lines: string[] = [];
+	for (const { type, expires } of resets.toSorted((a, b) => a.expires.localeCompare(b.expires))) {
+		const label = lang ? type : type === "A" ? "А" : "Б";
+		const date = `${expires.slice(8)}.${expires.slice(5, 7)}`;
+		if (!lines.length) {
+			const prefix = lang ? "Nearest" : "Ближайший";
+			const detail = compact ? "" : lang ? " · type" : " · тип";
+			lines.push(`${prefix}: ${date}${detail} ${label}`);
+		}
+		const dates = groups.get(label);
+		if (dates) dates.push(date);
+		else groups.set(label, [date]);
+	}
+	for (const [label, dates] of groups) {
+		const count = `${label}: ${dates.length} · `;
+		lines.push(compact ? count + dates.join(",") : `${lang ? "Type" : "Тип"} ${count}${lang ? "by" : "до"} ${dates.join(", ")}`);
+	}
+	return lines;
+}
 
 function badge(icon: "agents" | "job", count: number): SegLook {
 	return { pieces: [{ icon, s: "statusLineSubagents" }, { t: String(count), s: "statusLineSubagents" }] };

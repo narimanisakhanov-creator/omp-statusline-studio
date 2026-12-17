@@ -579,6 +579,93 @@ test("moving across sides, reordering and toggling keep the same segment focused
 	expect(current).toEqual(layout());
 });
 
+test("free limit resets in Ledger agree with the demo credit badge", () => {
+	const ledger = builtins.find(preset => preset.name === "Ledger")!;
+	const editor = new Editor(ledger.layout, [], "en", false, { session: demo });
+	keys(editor, "v", "\t", "t");
+	const view = screen(editor, 120, 20);
+	expect(view).toContain("Type A: 2 · by 20.12, 24.12");
+	expect(view).toContain("Type B: 1 · by 22.12");
+	expect(view).toContain("✦ 3");
+	expect(view).not.toContain("usable");
+});
+
+test("free limit resets keep both groups and segment controls on a short terminal", () => {
+	const editor = new Editor(layout(), [], "ru", false, { session: demo });
+	keys(editor, "v", "\t", "t");
+	const view = screen(editor, 80, 11);
+	for (const part of ["Ближайший: 20.12 · тип А", "Тип А: 2 · до 20.12, 24.12", "Тип Б: 1 · до 22.12", "› Модель", "Space", "Enter", "Esc"]) {
+		expect(view).toContain(part);
+	}
+	keys(editor, "l", down);
+	const en = screen(editor, 80, 11);
+	for (const part of ["Nearest: 20.12 · type A", "Type A: 2 · by 20.12, 24.12", "Type B: 1 · by 22.12", "› Directory"]) {
+		expect(en).toContain(part);
+	}
+});
+
+for (const [shape, columns] of [["rule", 80], ["band", 40]] as const) {
+	test(`free limit resets reserve all dates at ${shape} ${columns}×11 and restore the preview`, () => {
+		const editor = new Editor(layout(), [], "ru", false, { session: { ...demo, shape } });
+		keys(editor, "v", "\t");
+		const before = screen(editor, columns, 11);
+		keys(editor, "t");
+		const view = screen(editor, columns, 11);
+		for (const part of ["Ближайший: 20.12 · тип А", "Тип А: 2 · до 20.12, 24.12", "Тип Б: 1 · до 22.12", "› Модель", "Enter", "Esc"]) {
+			expect(view).toContain(part);
+		}
+		for (const [w, h] of [[20, 6], [30, 8], [50, 10], [80, 12], [100, 15]] as const) {
+			const resized = screen(editor, w, h);
+			for (const part of ["20.12", "22.12", "24.12", "› Модель", "Esc"]) expect(resized).toContain(part);
+		}
+		expect(screen(editor, 20, 5)).toContain("Нужно 20×6");
+		keys(editor, "t");
+		expect(screen(editor, columns, 11)).toBe(before);
+	});
+}
+
+test("free limit resets are opt-in demo data and never edit the draft or snapshot", () => {
+	const current = layout();
+	const editor = new Editor(current, [], "ru", false, { session: demo });
+	keys(editor, "\t", "v");
+	const off = screen(editor, 80, 20);
+	expect(off).not.toMatch(/20\.12|22\.12|24\.12|Тип [АБ]:/);
+	expect(off).toContain("Бесплатные сбросы лимита");
+	keys(editor, "е");
+	for (const columns of [30, 50, 100]) {
+		const on = screen(editor, columns, 15);
+		expect(on).toContain("Тип А: 2 · до 20.12, 24.12");
+		expect(on).toContain("Тип Б: 1 · до 22.12");
+		expect(on).toContain("Ближайший: 20.12 · тип А");
+	}
+	keys(editor, "l");
+	const compact = screen(editor, 20, 15);
+	expect(compact).toContain("Nearest: 20.12 A");
+	expect(compact).toContain("A: 2 · 20.12,24.12");
+	expect(compact).toContain("B: 1 · 22.12");
+	keys(editor, "l");
+	const ru = screen(editor, 20, 15);
+	expect(ru).toContain("Ближайший: 20.12 А");
+	expect(ru).toContain("А: 2 · 20.12,24.12");
+	expect(ru).toContain("Б: 1 · 22.12");
+	keys(editor, "l");
+	const en = screen(editor, 30, 15);
+	expect(en).toContain("Type A: 2 · by 20.12, 24.12");
+	expect(en).toContain("Type B: 1 · by 22.12");
+	expect(en).toContain("Nearest: 20.12 · type A");
+	keys(editor, "v", "t");
+	expect(screen(editor, 100, 25)).not.toMatch(/Free limit resets|20\.12|22\.12|24\.12/);
+	keys(editor, "v", "l");
+	expect(screen(editor, 50, 15)).toContain("20.12");
+	clean(editor);
+	keys(editor, right, "t");
+	expect(screen(editor, 50, 15)).not.toMatch(/20\.12|22\.12|24\.12/);
+	keys(editor, "t");
+	expect(apply(editor).layout).toEqual({ ...current, leftSegments: ["path"], rightSegments: ["time", "cost", "model"] });
+	keys(editor, "z");
+	expect(editor.input(esc)).toEqual({ type: "cancel" });
+});
+
 test("on a small screen the last disabled segment stays reachable even when every segment is off", () => {
 	const current = { ...layout(), leftSegments: [], rightSegments: [] };
 	const editor = new Editor(current, [], "en", false);

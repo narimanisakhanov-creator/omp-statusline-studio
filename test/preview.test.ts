@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import "@oh-my-pi/pi-coding-agent/ui/styles/status/top";
 import { baseLayout, gauges, segments, separators, type Layout, type Segment } from "../src/model.ts";
 import { builtins } from "../src/presets.ts";
-import { demo, lossSummary, preview, previewSegment, visibilityHint } from "../src/preview.ts";
+import { demo, lossSummary, preview, previewSegment, resetPreview, visibilityHint } from "../src/preview.ts";
 import { Comparison } from "../src/comparison.ts";
 import { inspectorWidth, segmentPanel } from "../src/segment-panel.ts";
 
@@ -13,6 +13,17 @@ function sample(...leftSegments: Segment[]): Layout {
 function plain(row: Layout, columns = 96) {
 	return Bun.stripANSI(preview(row, columns, demo)[0] ?? "").trim();
 }
+
+test("free limit resets group each expiry and use the earliest calendar date across types", () => {
+	const lines = resetPreview(1, false, [
+		{ type: "A", expires: "2027-01-01" }, { type: "B", expires: "2027-01-04" },
+		{ type: "B", expires: "2026-12-30" },
+	]);
+	expect(lines).toContain("Nearest: 30.12 · type B");
+	expect(lines).toContain("Type B: 2 · by 30.12, 04.01");
+	expect(lines).toContain("Type A: 1 · by 01.01");
+	expect(resetPreview(0, false, [])).toEqual([]);
+});
 
 test("narrow demos fit without splitting SGR or leaking controls into the editor", () => {
 	for (const { layout } of builtins) {

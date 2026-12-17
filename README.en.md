@@ -138,6 +138,7 @@ Locate each profile with `omp config path`. Copy the `.json` from `statusline-pr
 - In **Segments**, `Space` hides a segment or restores it to its previous position. `←` `→` change sides. `-` `+` change the order.
 - `L` switches languages. `/statusline` uses your saved language or system language. `/statusline ru` opens Studio in Russian.
 - `V` switches between **Snapshot** and **Demo**. Snapshots use only session data. `F5` refreshes the snapshot without losing edits.
+- In **Demo → Segments**, press `T` to show or hide **Free limit resets**. The preview groups counts and expiry dates by type and shows the nearest expiry separately. This example is not saved in your profile and does not change account limits.
 
 With OMP's Git integration enabled, Studio reads local Git or jj status. It doesn't fetch pull requests or account limits.
 
