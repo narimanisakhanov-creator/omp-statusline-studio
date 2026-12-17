@@ -272,6 +272,46 @@ test("previous application reserves visible differences ahead of bars and loss r
 });
 
 for (const lang of ["ru", "en"] as const) {
+	test(`previous application ignores navigation and confirmation on invisible pages in ${lang}`, () => {
+		const previous = { layout: personal().layout, showZeros: true, zeroColor: "warning" as const };
+		const editor = new Editor(layout(), [], lang, false, {}, previous);
+		const control = new Editor(layout(), [], lang, false, {}, previous);
+		const draft = screen(editor, 100, 24);
+		for (const e of [editor, control]) keys(e, "p");
+		const compare = (rows: number) => {
+			const page = screen(control, 22, rows);
+			expect(screen(editor, 22, rows)).toBe(page);
+			return page;
+		};
+		const hidden = (columns: number, rows: number, ...input: string[]) => {
+			for (const e of [editor, control]) expect(screen(e, columns, rows)).not.toContain("Space");
+			keys(editor, ...input);
+		};
+		compare(8);
+		hidden(2, 1, down);
+		const first = compare(7);
+		expect(first).toContain(lang === "ru" ? "Слева" : "Left");
+		for (const e of [editor, control]) keys(e, down);
+		const second = compare(7);
+		expect(second).not.toBe(first);
+		for (const [columns, rows] of [[22, 0], [2, 8], [12, 12], [22, 6]] as const) {
+			hidden(columns, rows, "\x1b[A", " ");
+			expect(compare(7)).toBe(second);
+		}
+		let page = second;
+		for (let i = 0; i < 10 && !page.includes("Space"); i++) {
+			for (const e of [editor, control]) keys(e, down);
+			page = compare(7);
+		}
+		expect(page).toContain("Space");
+		hidden(2, 1, " ");
+		expect(compare(7)).toBe(page);
+		expect(control.input(" ")).toEqual({ type: "previous", lang });
+		screen(editor, 2, 1);
+		keys(editor, esc);
+		expect(screen(editor, 100, 24)).toBe(draft);
+	});
+
 	test(`previous application keeps the model width across repeated resize in ${lang}`, () => {
 		const current = layout();
 		const previous: Layout = {

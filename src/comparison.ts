@@ -74,6 +74,12 @@ export class Comparison {
 	constructor(private requested?: number, private readonly canJump = true, private canUndo = false,
 		readonly previous?: LineState) {}
 
+	// Keep the reading anchor, but only a displayed page can accept arrows or Space.
+	hidePage() {
+		this.canRestore = this.pagePending = false;
+		this.pageSize = 0;
+	}
+
 	input(key: string, view = this.targetView) {
 		if (key === "escape" || (key === "enter" && !this.overview)) return "close";
 		if (this.previous) {
@@ -199,9 +205,8 @@ export class Comparison {
 		paint: (state: LineState, cells: number) => string[], view: SessionView) {
 		if (this.previous) {
 			const n = columns - 2;
-			this.canRestore = this.pagePending = false;
 			const oldSize = this.pageSize;
-			this.pageSize = 0;
+			this.hidePage();
 			if (rows < 1 || n < 1) return [];
 			const cancel = hint("Esc", lang ? "Cancel" : "Отмена");
 			const restore = hint("Space", lang ? "Restore" : "Вернуть");

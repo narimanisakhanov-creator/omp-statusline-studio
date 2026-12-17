@@ -568,7 +568,7 @@ export class Editor {
 
 	render(columns: number, rows: number): string[] {
 		if (columns < 3 || rows < 1) {
-			if (this.comparison?.previous) this.comparison.canRestore = false;
+			if (this.comparison?.previous) this.comparison.hidePage();
 			return [];
 		}
 		const n = columns - 2;
