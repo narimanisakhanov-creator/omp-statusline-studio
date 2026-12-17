@@ -9,7 +9,7 @@
   <p>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Последний релиз"></a>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml/badge.svg?branch=main" alt="Тесты в main"></a>
-    <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1-5162a5" alt="Проверено на OMP 19.6.0 и 19.6.1"></a>
+    <a href="https://github.com/can1357/oh-my-pi/tree/v19.7.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1%20%7C%2019.7.1-5162a5" alt="OMP 19.6.0, 19.6.1 и 19.7.1"></a>
   </p>
   <p>
     <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">Сайт</a> &ensp;
@@ -24,6 +24,10 @@
 [Снимок редактора с пресетом Forge (PNG)](https://narimanisakhanov-creator.github.io/omp-statusline-studio/forge-ru.png)
 
 ## Установка
+
+Выбери готовый пресет по инструкции ниже или [собери свой JSON в браузере](https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html#builder). Конструктор не меняет профиль.
+
+Поддерживаются OMP 19.6.0 и 19.6.1. В терминале OMP 19.7.1 на Windows также проверены импорт и применение пресета. В CI закреплён SDK 19.6.1.
 
 Понадобятся Oh My Pi (OMP) и Git. **В терминале** добавь каталог плагина и установи Studio:
 

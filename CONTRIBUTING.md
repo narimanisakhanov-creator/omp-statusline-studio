@@ -12,7 +12,7 @@
 
 ## Проверить правку
 
-Создай ветку от `main` в своём форке. Для разработки нужны Git, Bun 1.4.4 и OMP 19.6.0. Из корня проекта выполни:
+Создай ветку от `main` в своём форке. Для разработки нужны Git, Bun 1.4.4 и OMP. Для проверки типов закреплён SDK 19.6.1. Из корня проекта выполни:
 
 ```sh
 bun install --ignore-scripts --frozen-lockfile
@@ -34,7 +34,9 @@ omp --profile studio-dev --no-extensions -e ./index.ts
 
 **OMP compatibility** запускается вручную и ежедневно в 04:17 UTC. На Windows, Linux и macOS проверяется временная копия с новой стабильной версией SDK после 72 часов выдержки. Если подходящей новой версии нет, используется закреплённая. Проверка не обновляет зависимости в репозитории и не заменяет запуск плагина в настоящем OMP.
 
-**Release** запускается вручную из `main`. Укажи точную версию из `package.json` без `v`. По умолчанию после тестов на трёх ОС будет только архив Actions: `marketplace.json`, пакет `.tgz` и `SHA256SUMS`. Для публикации после согласования нужны `publish`, `notes_ru` и `notes_en`. Если предыдущий запуск оставил только тег на том же коммите, проверь отсутствие релиза и черновика и включи `resume_tag`. Существующие релизы, вложения и теги не заменяются.
+**Release** запускается вручную из `main`. Укажи `version` из `package.json` без `v`. По умолчанию после тестов на трёх ОС будет только архив Actions: `marketplace.json`, пакет `.tgz` и `SHA256SUMS`. Для предпросмотра заголовка и описания заполни все четыре поля: `benefit_ru` и `benefit_en` — польза одной строкой до 90 знаков, `notes_ru` и `notes_en` — что изменилось для пользователя. Проверь `title.txt` и `notes.md` в архиве. Они не входят в загрузки релиза.
+
+Публикуй только после согласования: те же данные, полный проверенный SHA `main` в `expected_sha` и `publish: true`. Оставь `resume_tag: false`, кроме случая, когда предыдущий запуск создал только тег на том же коммите. Сначала проверь отсутствие релиза и черновика. Существующие релизы, вложения и теги не заменяются.
 
 ## Открыть pull request
 
@@ -49,7 +51,9 @@ omp --profile studio-dev --no-extensions -e ./index.ts
 
 [Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) with the OMP and Studio versions, OS, terminal size, keystrokes and expected versus actual results. Keep profiles, backups, credentials and conversations private. Check the entire screenshot for paths, Git branches and session names even in Demo mode (`V`). For vulnerabilities, use the [security policy](SECURITY.md).
 
-Branch from `main` in your fork. Use Bun 1.4.4 and OMP 19.6.0 with the commands above. Check that `Esc` discards a preview and that `Space` then `Enter` applies the selected preset. Reopen Studio to verify **Active**. Test UI changes in both languages and a narrow window.
+Branch from `main` in your fork. Use Bun 1.4.4 and OMP with the commands above. The SDK is pinned to 19.6.1 for type checking. Check that `Esc` discards a preview and that `Space` then `Enter` applies the selected preset. Reopen Studio to verify **Active**. Test UI changes in both languages and a narrow window.
+
+Run **Release** manually from `main` with the exact `version` from `package.json` (no `v`). By default this only builds an Actions artifact after tests on all three platforms. Supply `benefit_ru` and `benefit_en` (one line each, up to 90 characters) plus `notes_ru` and `notes_en` (what changed for users) to preview `title.txt` and `notes.md`. They are not release downloads. After approval, repeat with the reviewed full `main` SHA in `expected_sha` and `publish: true`. Only enable `resume_tag` for a previous run’s exact tag on that commit, with no release or draft. No existing release, asset or tag is replaced.
 
 Keep the PR focused, explain how you verified it and add a regression test for a bug fix. Update both guides when commands or keys change. Follow the [code of conduct](CODE_OF_CONDUCT.md).
 

@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Latest release"></a>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests on main"></a>
-    <a href="https://github.com/can1357/oh-my-pi/tree/v19.6.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1-5162a5" alt="Tested with OMP 19.6.0 and 19.6.1"></a>
+    <a href="https://github.com/can1357/oh-my-pi/tree/v19.7.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1%20%7C%2019.7.1-5162a5" alt="OMP 19.6.0, 19.6.1 and 19.7.1"></a>
   </p>
   <p>
     <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">Website</a> &ensp;
@@ -22,6 +22,10 @@
 [Editor screenshot with the Forge preset (PNG)](https://narimanisakhanov-creator.github.io/omp-statusline-studio/forge-en.png)
 
 ## Install
+
+Choose a built-in preset below or [build your own JSON preset](https://narimanisakhanov-creator.github.io/omp-statusline-studio/#builder). Building a preset in your browser does not change your profile.
+
+OMP 19.6.0 and 19.6.1 are supported. On Windows, importing and applying a preset was also checked in the OMP 19.7.1 terminal. CI uses SDK 19.6.1.
 
 You'll need Oh My Pi (OMP) and Git. **In your terminal**, add the plugin marketplace and install Studio:
 

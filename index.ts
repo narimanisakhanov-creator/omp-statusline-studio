@@ -20,7 +20,8 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang): Profile {
 	const scope = api.pi.settings;
 	const handles = fields.map(key => {
 		const setting = lookup(`statusLine.${key}`);
-		if (!setting) throw new Error(`Missing statusLine.${key}. Use a supported OMP version (19.6.0 or 19.6.1).`);
+		if (!setting) throw new Error(lang === "ru" ? `Нет statusLine.${key}. Проверь совместимость версии OMP в README.`
+			: `Missing statusLine.${key}. Check the supported OMP versions in the README.`);
 		return { key, setting };
 	});
 

@@ -7,9 +7,13 @@ import { buildRelease } from "../scripts/release.ts";
 import { candidateVersion } from "../scripts/compatibility.ts";
 
 const sha = "0123456789abcdef0123456789abcdef01234567";
-const { version, description } = await Bun.file(join(import.meta.dir, "../package.json")).json();
+const { version, description, devDependencies } = await Bun.file(join(import.meta.dir, "../package.json")).json();
 const name = "omp-statusline-studio";
 const owner = "narimanisakhanov-creator";
+const notes = {
+	benefitRu: "Сравнение перед откатом", benefitEn: "Compare before restoring",
+	ru: "Показываем отличия до применения.", en: "See exactly what will change.",
+};
 
 test("compatibility selects a mature stable release without downgrading or following a moved dist-tag", () => {
 	const now = Date.parse("2026-03-05T00:00:00Z");
@@ -48,6 +52,40 @@ test("the catalog pins the packed plugin to the checked commit and both download
 			`${createHash("sha256").update(archive).digest("hex")}  ${filename}`,
 		].sort());
 		expect(() => buildRelease(version, sha, dir)).toThrow(/EEXIST/);
+	} finally { rmSync(temp, { recursive: true, force: true }); }
+});
+
+test("a reviewed release has a bilingual title and actionable notes for its own version outside the plugin archive", () => {
+	const temp = mkdtempSync(join(tmpdir(), "studio-notes-"));
+	try {
+		const dir = join(temp, "release");
+		buildRelease(version, sha, dir, notes);
+		const heading = readFileSync(join(dir, "title.txt"), "utf8").trim();
+		for (const part of [`v${version}`, notes.benefitRu, notes.benefitEn]) expect(heading).toContain(part);
+		const [ru, en] = readFileSync(join(dir, "notes.md"), "utf8").split("## English");
+		expect(ru).toMatch(/19\.7\.1[^.\n]*Windows[^.\n]*только импорт и применение/);
+		expect(en).toMatch(/19\.7\.1[^.\n]*Windows[^.\n]*only import and apply/);
+		const sdk = devDependencies["@oh-my-pi/pi-coding-agent"];
+		for (const [body, lang, summary] of [[ru, "ru", notes.ru], [en, "en", notes.en]]) {
+			expect(body).toContain(summary);
+			expect(body).toContain(`CI: SDK ${sdk}`);
+			expect(body).toContain(`/statusline ${lang}`);
+			expect(body).toContain(`omp plugin install ${name}@${name}`);
+			expect(body).toContain(`omp plugin upgrade ${name}@${name} --scope user`);
+			expect(body).toContain(`${name}-${version}.tgz`);
+		}
+	} finally { rmSync(temp, { recursive: true, force: true }); }
+});
+
+test("a partial translation or multi-line title never produces a publishable directory", () => {
+	const temp = mkdtempSync(join(tmpdir(), "studio-invalid-notes-"));
+	try {
+		const dir = join(temp, "release");
+		for (const input of [{ ...notes, ru: " " }, { ...notes, en: "" }, { ...notes, benefitRu: "" },
+			{ ...notes, benefitEn: "Preview\nextra" }]) {
+			expect(() => buildRelease(version, sha, dir, input)).toThrow(/bilingual/);
+			expect(existsSync(dir)).toBe(false);
+		}
 	} finally { rmSync(temp, { recursive: true, force: true }); }
 });
 

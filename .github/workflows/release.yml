@@ -17,11 +17,17 @@ on:
         description: 'Resume only if a previous attempt left the exact tested tag and no release'
         type: boolean
         default: false
+      benefit_ru:
+        description: 'Польза в заголовке: одна строка до 90 знаков (для публикации)'
+        type: string
+      benefit_en:
+        description: 'Title benefit: one line up to 90 characters (for publication)'
+        type: string
       notes_ru:
-        description: 'Описание на русском (обязательно для публикации)'
+        description: 'Что изменилось для пользователя (обязательно для публикации)'
         type: string
       notes_en:
-        description: 'English release notes (required for publication)'
+        description: 'What changed for the user (required for publication)'
         type: string
 permissions:
   contents: read
@@ -47,8 +53,13 @@ jobs:
       - name: Pack the tested commit
         env:
           VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+          BENEFIT_RU: ${{ inputs.benefit_ru }}
+          BENEFIT_EN: ${{ inputs.benefit_en }}
+          NOTES_RU: ${{ inputs.notes_ru }}
+          NOTES_EN: ${{ inputs.notes_en }}
         run: |
-          if [[ "${{ inputs.publish }}" == true ]]; then
+          if [[ "$PUBLISH" == true ]]; then
             test "$EXPECTED_SHA" = "$GITHUB_SHA"
           fi
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -75,14 +86,10 @@ jobs:
         with:
           artifact-ids: ${{ needs.build.outputs.artifact }}
           merge-multiple: true
-      - name: Check downloads and prepare bilingual notes
+      - name: Check downloads and bilingual notes
         shell: bash
-        env:
-          NOTES_RU: ${{ inputs.notes_ru }}
-          NOTES_EN: ${{ inputs.notes_en }}
         run: |
-          [[ "$NOTES_RU" =~ [^[:space:]] && "$NOTES_EN" =~ [^[:space:]] ]] || { echo 'Both release notes are required'; exit 1; }
-          printf '## Русский\n\n%s\n\n## English\n\n%s\n' "$NOTES_RU" "$NOTES_EN" > "$RUNNER_TEMP/notes.md"
+          test -s title.txt && test -s notes.md || exit 1
           sha256sum --strict --check SHA256SUMS
           jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" --arg repo "$GITHUB_REPOSITORY" '
             .plugins[0] | .version == $version and .source.sha == $sha and .source.repo == $repo and .source.ref == ("v" + $version)
@@ -97,13 +104,17 @@ jobs:
         run: |
           tag="v$VERSION"
           api="repos/$GITHUB_REPOSITORY"
-          gh api --paginate --slurp "$api/releases?per_page=100" | jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
+          # Include drafts. Never republish a tag or move the latest catalog backwards.
+          gh api --paginate --slurp "$api/releases?per_page=100" | jq -e --arg tag "$tag" '
+            def version: ltrimstr("v") | split(".") | map(tonumber);
+            all(.[][]; .tag_name != $tag and
+              (.draft or .prerelease or (.tag_name | test("^v[0-9]+[.][0-9]+[.][0-9]+$") | not)
+              or (.tag_name | version) < ($tag | version)))'
           test "$(gh api "$api/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$RESUME_TAG" == true ]]; then
-            gh api "$api/git/ref/tags/$tag" | jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha'
-          else
+          if [[ "$RESUME_TAG" != true ]]; then
             # Create only; never move an existing ref.
             gh api --method POST "$api/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
           fi
-          gh release create "$tag" --verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" \
+          gh api "$api/git/ref/tags/$tag" | jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha'
+          gh release create "$tag" --verify-tag --title "$(<title.txt)" --notes-file notes.md \
             marketplace.json "omp-statusline-studio-$VERSION.tgz" SHA256SUMS
