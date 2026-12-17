@@ -6,7 +6,7 @@ import { inspectorWidth, segmentPanel, type SegmentSlot } from "./segment-panel.
 import { segmentMap } from "./segment-map.ts";
 import { isDeepStrictEqual as equal } from "node:util";
 import { builtins } from "./presets.ts";
-import { demo, lossSummary, preview, previewSegment, visibilityHint } from "./preview.ts";
+import { demo, preview, previewSegment, visibilityHint } from "./preview.ts";
 import { Comparison, zeroColors, zeroLabel, type LineState, type ZeroColor } from "./comparison.ts";
 import type { SessionView } from "./session.ts";
 import { zeroLine } from "./zeros.ts";
@@ -41,7 +41,8 @@ function matchingPreset(layout: Layout, saved: Preset[], preferred?: string): Pr
 export type Action =
 	| { type: "cancel" }
 	| ({ type: "apply"; presets: Preset[]; lang: Lang; activePreset?: string; detached?: true; libraryOnly?: true } & LineState)
-	| { type: "restore"; lang: Lang };
+	| { type: "restore"; lang: Lang }
+	| { type: "previous"; lang: Lang };
 
 type Inspector = { index: number; before: Layout; fields: readonly Setting[] };
 const tabs = ["presets", "segments", "style"] as const;
@@ -70,6 +71,7 @@ const controls: Record<string, string> = {
 };
 const kittyKeys = ["escape", "enter", "tab", "backspace", "insert", "delete", "left", "right", "up", "down", "pageUp", "pageDown", "home", "end"];
 const shortcuts: Record<string, string> = {
+	з: "p",
 	д: "l", ы: "s", в: "d", к: "r", м: "v", у: "e", "=": "+", ь: "m", с: "c", т: "n", ч: "x", ш: "i", я: "z", н: "y", и: "b",
 };
 
@@ -129,7 +131,7 @@ function decode(raw: string): { key: string; text?: string } | undefined {
 	}
 	const letter = raw.length === 1 ? raw.toLowerCase() : "";
 	const shortcut = shortcuts[letter] ?? letter;
-	if (repeat && ["e", " ", "s", "d", "x", "b", "r"].includes(shortcut)) return { key: "", text: raw };
+	if (repeat && ["e", " ", "s", "d", "x", "b", "r", "p"].includes(shortcut)) return { key: "", text: raw };
 	return { key: shortcut, text: raw };
 }
 
@@ -165,6 +167,8 @@ export class Editor {
 	private saveError?: string;
 	private readonly opening: LineState;
 	private comparison?: Comparison;
+	private repairWidth?: number;
+	private repairDraft?: Layout;
 	private confirmingRestore = false;
 	private showZeros: boolean;
 	private zeroColor?: ZeroColor;
@@ -174,7 +178,8 @@ export class Editor {
 	private readonly painted = new WeakMap<Layout, Painted>();
 	private sample: SessionView;
 
-	constructor(current: Layout, saved: Preset[], private language: Lang, private readonly canRestore: boolean, options: Preferences = {}) {
+	constructor(current: Layout, saved: Preset[], private language: Lang, private readonly canRestore: boolean,
+		options: Preferences = {}, private readonly previous?: LineState) {
 		this.source = current;
 		this.draft = current;
 		this.originalPresets = this.saved = saved;
@@ -214,6 +219,8 @@ export class Editor {
 	private travel(undo: boolean) {
 		const state = (undo ? this.past : this.future).pop();
 		if (!state) return;
+		// History can revisit the same preset layout. Keep the comparison width, not the repair anchor.
+		this.repairDraft = undefined;
 		(undo ? this.future : this.past).push(this.revision());
 		this.draft = state.draft;
 		this.source = state.source;
@@ -349,6 +356,7 @@ export class Editor {
 			this.notice = ["Без изменений", "No changes"];
 			return;
 		}
+		this.repairDraft = undefined;
 		this.remember();
 		this.saved = this.saved.slice();
 		if (kind === "delete") {
@@ -401,6 +409,7 @@ export class Editor {
 
 	saveFailed(message: string): void {
 		this.confirmingRestore = false;
+		this.comparison = undefined;
 		this.saveError = message.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, " ");
 	}
 
@@ -416,6 +425,16 @@ export class Editor {
 		if (this.confirmingRestore) {
 			if (key === "escape") this.confirmingRestore = false;
 			if (key === " ") return { type: "restore", lang: this.language };
+			return;
+		}
+		if (this.comparison?.previous) {
+			if (key === "escape") this.comparison = undefined;
+			else if (key === " " && this.comparison.canRestore) return { type: "previous", lang: this.language };
+			else if (key === "up" || key === "down") this.comparison.input(key);
+			return;
+		}
+		if (key === "p" && !this.dialogs.open && !this.inspector && !this.comparison) {
+			if (this.previous) this.comparison = new Comparison(undefined, false, false, this.previous);
 			return;
 		}
 		this.notice = undefined;
@@ -441,11 +460,32 @@ export class Editor {
 				}
 				return;
 			case "l": this.language = this.language === "ru" ? "en" : "ru"; return;
-			case "b": this.comparison = this.comparison ? undefined : new Comparison(); return;
+			case "b": {
+				// Only offer undo for an edit made since jumping out of this comparison.
+				const undo = !this.inspector && this.repairDraft !== undefined && this.draft !== this.repairDraft
+					&& this.past.at(-1)?.draft === this.repairDraft;
+				this.comparison = this.comparison ? undefined : new Comparison(this.repairWidth, !this.inspector, undo);
+				if (!this.inspector) {
+					this.repairWidth = undefined;
+					this.repairDraft = undefined;
+				}
+				return;
+			}
 		}
 		if (this.comparison) {
-			if (key === "escape" || key === "enter") this.comparison = undefined;
-			else this.comparison.input(key);
+			const action = this.comparison.input(key, this.demo ? this.sample : this.session ?? this.sample);
+			if (!action) return;
+			if (action === "undo") {
+				this.travel(true);
+				return;
+			}
+			this.comparison = undefined;
+			if (action !== "close") {
+				this.tab = "segments";
+				this.cursor.segments = action.position;
+				this.repairWidth = action.cells;
+				this.repairDraft = this.draft;
+			}
 			return;
 		}
 		if (this.inspector) {
@@ -488,6 +528,7 @@ export class Editor {
 		if (tab === "segments") this.editSegment(key);
 		else if (tab === "style") {
 			if (key !== "left" && key !== "right" && key !== " ") return;
+			this.repairDraft = undefined;
 			this.remember();
 			if (index === styleFields.length + 1) this.showZeros = !this.showZeros;
 			else if (index === styleFields.length) {
@@ -500,6 +541,7 @@ export class Editor {
 		} else if (key === " ") {
 			const selected = this.preset(index);
 			if (this.preferred !== selected || !equal(this.draft, selected.layout) || this.order.some(slot => slot.previous)) {
+				this.repairDraft = undefined;
 				this.remember();
 				this.preferred = selected;
 				this.source = this.draft = selected.layout;
@@ -525,7 +567,10 @@ export class Editor {
 	}
 
 	render(columns: number, rows: number): string[] {
-		if (columns < 3 || rows < 1) return [];
+		if (columns < 3 || rows < 1) {
+			if (this.comparison?.previous) this.comparison.canRestore = false;
+			return [];
+		}
 		const n = columns - 2;
 		const wide = n >= 76;
 		const ru = this.language === "ru";
@@ -572,12 +617,12 @@ export class Editor {
 			return lines.slice(0, rows).map(s => " " + clip(s, n));
 		}
 		if (this.comparison) {
-			const after = { layout: this.draft, showZeros: this.showZeros, zeroColor: this.zeroColor };
+			const after = this.comparison.previous ?? { layout: this.draft, showZeros: this.showZeros, zeroColor: this.zeroColor };
 			return this.comparison.render(columns, rows, lang, source, this.opening, after, (state, cells) => {
 				const bars = this.paint(state.layout, view, cells).rows;
 				const extra = session && state.showZeros && this.zeros(session, state.layout, state.zeroColor, cells);
 				return extra ? [...bars, extra] : bars;
-			}, (state, cells) => lossSummary(state.layout, cells, view, lang));
+			}, view);
 		}
 		const custom = t("Своя", "Custom");
 		const profile = `${t("Профиль", "Profile")}: ${this.openingName ?? custom}`;
@@ -602,14 +647,16 @@ export class Editor {
 				header.push(bar);
 			}
 		};
+		const recheck = this.repairWidth && !dialog ? hint(t("B/И", "B"), t(`Назад к ${this.repairWidth}`, `Back to ${this.repairWidth}`)) : undefined;
 		if (rows >= 11) {
 			const title = wide ? `${mint("╱╱")} ${white("Studio")}  ${lavender(profile)}` : lavender(profile);
 			const change = this.session ? hint(wide ? t("V/М", "V") : "V", source) + "  " : "";
 			const refresh = session && this.refresh ? hint("F5", wide ? t("Обновить", "Refresh") : "↻") + "  " : "";
 			const language = wide ? hint(t("L/Д", "L"), t("RU → EN", "EN → RU")) : hint("L", t("EN", "RU"));
-			const compare = hint(wide ? t("B/И", "B") : "B", wide ? t("Сравнить", "Compare") : t("До/после", "Compare"));
-			const controls = compare + "  " + refresh + change + language;
-			const compact = `${warm("B")} ${session && this.refresh ? warm("F5 ") : ""}${this.session ? warm("V ") : ""}${language}`;
+			const compare = recheck ?? hint(wide ? t("B/И", "B") : "B", wide ? t("Сравнить", "Compare") : t("До/после", "Compare"));
+			const previous = this.previous && !this.inspector && !dialog ? hint(t("P/З", "P"), t("Предыдущая", "Previous")) + "  " : "";
+			const controls = previous + compare + "  " + refresh + change + language;
+			const compact = previous + `${recheck ?? warm("B")} ${session && this.refresh ? warm("F5 ") : ""}${this.session ? warm("V ") : ""}${language}`;
 			header.push(pair(title, dialog ? muted(source) : width(title) + width(controls) + 1 <= n ? controls : compact));
 		}
 		if (!dialog && rows >= 10) {
@@ -633,7 +680,8 @@ export class Editor {
 		const l = this.draft.leftSegments.length, r = this.draft.rightSegments.length;
 		const counts = t(`${l} слева   ${r} справа`, `${l} left   ${r} right`);
 		const heading = mint(`${t("Черновик", "Draft")}${dirty ? "*" : ""} · ${target}`);
-		if (rows < 11) header.push(pair(heading, lavender(clip(profile, Math.floor(n / 2)))));
+		if (rows < 11) header.push(pair(heading, this.previous && !dialog && !this.inspector
+			? hint(t("P/З", "P"), t("Предыдущая", "Previous")) : recheck ?? lavender(clip(profile, Math.floor(n / 2)))));
 		else if (width(heading) + 12 > n || n < 42) header.push(pair(heading, warm(source)));
 		else header.push(rule(heading, this.notice ? warm(this.notice[lang]) : muted(counts)));
 		const bars = this.paint(this.draft, view, columns).rows;

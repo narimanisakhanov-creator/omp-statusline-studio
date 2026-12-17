@@ -135,7 +135,7 @@ test("comparison evaluates wider sizes without painting them and keeps the selec
 		const lines = b.render(columns, 12, 1, "Demo", before, after, (state, cells) => {
 			expect(cells).toBeLessThanOrEqual(columns);
 			return preview(state.layout, cells, demo);
-		}, (state, cells) => lossSummary(state.layout, cells, demo, 1));
+		}, demo);
 		for (const line of lines) expect(Bun.stringWidth(line)).toBeLessThanOrEqual(columns);
 		return Bun.stripANSI(lines.join("\n"));
 	};

@@ -70,9 +70,14 @@ For example, open Studio with **Dev** active. Highlight **Forge** to preview it.
 Press `B`. The top line shows your profile when Studio opened. The bottom line shows your draft. Both use the same snapshot. To compare a preset, load it with `Space` first.
 
 - `←` `→` switch between the current width and 30, 50, 80, 120 or 160 cells. Wider sizes are estimates; the preview never extends beyond your terminal. Resizing does not change your profile.
+- Press `Tab` for **Widths**. Each row compares the profile and draft (`Before → After`): how many segments no longer fit and how many get clipped. Copies count separately. Missing data and transfers to the gauge don't count. The current width comes first; `~` marks estimates for wider windows. If space allows, **Draft** names one affected segment.
+- In **Widths**, select a row with `↑` `↓` and press `Enter` to inspect that width, not to apply the draft. `Tab` switches between the overview and details.
+- If a draft segment is missing for lack of space or clipped, use `-` and `+` in the detail view to select it. Press `E` to jump to that exact copy in **Segments**. You can move it or turn it off there. Press `B` to return to the same width without applying the draft.
+- After one edit, press `Z` in the reopened comparison to undo it without leaving that width. The profile stays unchanged.
+- If the segment has settings, press `E` again to open them. **Only while the settings panel is open** does `Enter` keep the edit in the draft and `Esc` cancel it. In the segment list, `Enter` can apply the entire draft.
 - If part of Dev is missing, check the reasons in the comparison: too little space, a zero value, missing data, a disabled setting, a value already shown in the bar, a duplicate or a badge.
 - `↑` `↓` scroll changes. `V` switches modes. `F5` refreshes the snapshot.
-- `Esc`, `B` or `Enter` returns to the editor without applying anything.
+- `Esc` or `B` returns to the editor without applying anything. From the detail view, `Enter` does the same.
 
 ## Edit a segment
 
@@ -158,7 +163,9 @@ OMP 19.6.x doesn't support custom colours per segment. Resizing the terminal or 
 
 Studio changes only `statusLine.*` in OMP. No telemetry or model calls.
 
-`statusline-studio.json` stores presets, the active preset name, language, zero-counter settings and original line. Find it with `omp config path`. Limits: 100 presets, 32 characters per name. Names are case-insensitive.
+`statusline-studio.json` stores presets, the active preset name, language, zero-counter settings, original line and previous profile application. Find it with `omp config path`. Limits: 100 presets, 32 characters per name. Names are case-insensitive.
+
+**Restore the previous application.** When a previous version is available, press `P` to compare it with the profile as it was when you opened Studio, not your draft. Scroll differences with `↑↓`. `Esc` returns to your edits without saving. `Space` restores the previous version and its zero-counter settings, discarding unsaved edits.
 
 If another window changed the library, Studio won't overwrite it. Dismiss the error, name your draft with `S` and export it with `X` before reopening the editor.
 

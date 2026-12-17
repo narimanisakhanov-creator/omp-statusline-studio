@@ -236,6 +236,126 @@ test("retrying a blocked exit-save of zero settings never activates the new alia
 	expect(apply(editor)).toEqual(first);
 });
 
+test("previous application compares the opening profile, not the draft, and Esc keeps undo and redo", () => {
+	const previous = { layout: layout(), showZeros: true, zeroColor: "accent" as const };
+	const editor = new Editor(layout(), [], "en", true, {}, previous);
+	keys(editor, "\t", right);
+	const draft = screen(editor, 100, 24);
+	expect(draft).toContain("P Previous");
+	keys(editor, "p", " "); // No confirmation before the first frame.
+	const comparison = screen(editor, 100, 24);
+	expect(comparison).toContain("Current");
+	expect(comparison).toContain("Previous");
+	expect(comparison).toContain("Zero counters  Off → On");
+	expect(comparison).toContain("Zero colour  Dim → Accent");
+	expect(comparison).not.toContain("Left  ");
+	expect(comparison).toContain("Space Restore");
+	expect(comparison).toContain("Esc Cancel");
+	keys(editor, "\r", "b", "r", "e", "z", "\t", "\x1b[32;1:2u", "\x1b[200~ \x1b[201~", esc);
+	expect(screen(editor, 100, 24)).toBe(draft);
+	keys(editor, "z");
+	clean(editor);
+	keys(editor, "y");
+	expect(apply(editor).layout.leftSegments).toEqual(["path"]);
+});
+
+test("previous application reserves visible differences ahead of bars and loss reasons at 120×7", () => {
+	const profile = layout();
+	const editor = new Editor(profile, [], "en", false, { session: demo },
+		{ layout: profile, showZeros: true, zeroColor: "accent" });
+	keys(editor, "p", " ");
+	const view = screen(editor, 120, 7);
+	for (const label of ["Current", "Previous", "Zero counters  Off → On", "Zero colour  Dim → Accent", "Space Restore", "Esc Cancel"]) {
+		expect(view).toContain(label);
+	}
+	expect(editor.input(" ")).toEqual({ type: "previous", lang: "en" });
+});
+
+test("previous application requires reviewing uncut values at 22 columns, even after queued keys and resize", () => {
+	const previous: Layout = { ...personal().layout, separator: "powerline-thin", segmentOptions: { model: { maxLength: 9007199254740991 } } };
+	const editor = new Editor(layout(), [], "ru", false, {}, { layout: previous, showZeros: true, zeroColor: "warning" });
+	expect(screen(editor, 36, 12)).toContain("P/З");
+	keys(editor, "З");
+	const initial = screen(editor, 22, 7);
+	for (const label of ["Текущая", "Предыдущая", "Слева", "Модель", "Папка", "Esc Отмена", "↓"]) expect(initial).toContain(label);
+	expect(initial).not.toContain("Space");
+	let page = initial;
+	const seen = [initial];
+	for (let i = 0; i < 32 && !page.includes("Space"); i++) {
+		keys(editor, " ", down, down, down, down, down, " ");
+		page = screen(editor, 22, 7);
+		seen.push(page);
+	}
+	const review = seen.join("\n");
+	for (const text of ["Ветка Git", "Справа", "Часы", "Стоимость", "Разделитель", "Блок", "Тонкий Powerline",
+		"Ширина модели", "Без лимита", "9007199254740991", "Нулевые счётчики", "Выкл", "Вкл", "Цвет нулей", "Приглушённый", "Внимание"]) {
+		expect(review).toContain(text);
+	}
+	expect(review).not.toContain("…");
+	expect(page).toContain("Space Вернуть");
+	keys(editor, "\x1b[A", " ");
+	expect(screen(editor, 22, 7)).not.toContain("Space");
+	keys(editor, down, " ");
+	expect(screen(editor, 22, 7)).toContain("Space Вернуть");
+	expect(screen(editor, 22, 6)).not.toContain("Space");
+	keys(editor, " ");
+	for (const [columns, rows] of [[22, 2], [12, 12], [2, 1], [22, 0]]) {
+		expect(screen(editor, columns!, rows!)).not.toContain("Space");
+		keys(editor, " ");
+	}
+	expect(screen(editor, 120, 32)).toContain("Space Вернуть");
+	expect(screen(editor, 22, 7)).toBe(initial);
+	keys(editor, " ");
+	const normal = screen(editor, 120, 32);
+	for (const label of ["Текущая", "Предыдущая", "Space Вернуть", "Esc Отмена", "Внимание", "9007199254740991"]) expect(normal).toContain(label);
+	expect(editor.input(" ")).toEqual({ type: "previous", lang: "ru" });
+	editor.saveFailed("Conflict");
+	keys(editor, esc);
+	clean(editor);
+});
+
+test("previous application wraps long English and Russian labels before confirmation at 22×7", () => {
+	for (const lang of ["ru", "en"] as const) {
+		const current: Layout = { ...layout(), transparent: false, leftSegments: ["usage"] };
+		const previous: Layout = { ...current, transparent: true, segmentOptions: { usage: { showResetCredits: false } } };
+		const editor = new Editor(current, [], lang, false, {}, { layout: previous, showZeros: false });
+		keys(editor, "p");
+		const pages = [screen(editor, 22, 7)];
+		expect(pages[0]).not.toContain("Space");
+		while (pages.length < 10 && !pages.at(-1)!.includes("Space")) {
+			keys(editor, " ", down);
+			pages.push(screen(editor, 22, 7));
+		}
+		expect(pages.at(-1)).toContain("Space");
+		expect(pages.join(" ").replace(/\s+/g, " ")).toContain(lang === "ru" ? "Показывать оставшиеся сбросы" : "Transparent background");
+	}
+});
+test("previous application wraps a narrow colour change and never confirms an empty comparison", () => {
+	const profile = layout();
+	const editor = new Editor(profile, [], "ru", false, {}, { layout: profile, showZeros: false, zeroColor: "warning" });
+	keys(editor, "p");
+	const narrow = screen(editor, 22, 7);
+	for (const label of ["Цвет нулей", "Приглушённый", "Внимание", "Space Вернуть", "Esc Отмена"]) expect(narrow).toContain(label);
+	expect(editor.input(" ")?.type).toBe("previous");
+	const same = new Editor(profile, [], "en", false, {}, { layout: layout(), showZeros: false });
+	keys(same, "p");
+	expect(screen(same, 120, 24)).not.toContain("Space Restore");
+	keys(same, " ", esc);
+	clean(same);
+});
+
+test("previous application is unavailable without history and separate from B and R", () => {
+	const editor = new Editor(layout(), [], "en", true);
+	keys(editor, "p", "з");
+	expect(screen(editor, 80, 20)).not.toContain("P Previous");
+	clean(editor);
+	const history = new Editor(layout(), [], "en", true, {}, { layout: personal().layout, showZeros: false });
+	keys(history, "b", "p", " ");
+	expect(screen(history, 80, 20)).toContain("After · draft");
+	keys(history, esc, "r", "p");
+	expect(history.input(" ")?.type).toBe("restore");
+});
+
 test("failed restore and failed exit-save resume the draft with working history", () => {
 	const editor = new Editor(layout(), [], "en", true);
 	keys(editor, "\t", right, "r");
@@ -992,6 +1112,351 @@ test("comparison always uses the opening layout, not the selection or a newly sa
 	expect(apply(editor).activePreset).toBe("Dev");
 	keys(editor, "z");
 	expect(apply(editor).activePreset).toBe("My night");
+});
+
+test("width overview counts individual drops, not non-width reasons, and opens the selected comparison without applying", () => {
+	const opening: Layout = { ...layout(), leftSegments: ["cost", "session_name"], rightSegments: [], separator: "pipe" };
+	const dense: Layout = { ...opening, leftSegments: [...Array<"cost">(8).fill("cost"), "session_name"] };
+	const editor = new Editor(opening, [{ name: "Dense", layout: dense }], "en", true);
+	keys(editor, end, " ", "\x1b[H", "b");
+	expect(screen(editor, 45, 12)).toContain("Tab Widths");
+	keys(editor, "\t");
+	const table = screen(editor, 45, 12);
+	expect(table).toMatch(/Before\s*→\s*After/);
+	expect(table).toMatch(/No space\s+Clipped/);
+	expect(table).toMatch(/›\s*45\s+0 → 3\s+0 → 0\s+Cost #6/);
+	expect(table).toMatch(/\s30\s+0 → 5\s+0 → 0/);
+	expect(table).toMatch(/~50\s+0 → 2\s+0 → 0/);
+	for (const cells of [80, 120, 160]) expect(table).toMatch(new RegExp(`~${cells}\\s+0 → 0\\s+0 → 0`));
+	expect(table).not.toContain("Session title");
+	keys(editor, down, "r", " ", "\r");
+	const narrow = screen(editor, 45, 14);
+	expect(narrow).toContain("30 / 45");
+	expect(narrow).toContain("No space: Cost #4");
+	expect(narrow).toContain("$0.84");
+	keys(editor, "\t", down, "\r");
+	const wider = screen(editor, 45, 14);
+	expect(wider).toContain("50 / 45");
+	expect(wider).toContain("Estimate only");
+	expect(wider).not.toContain("$0.84");
+	keys(editor, "\t", "l");
+	const ru = screen(editor, 50, 10);
+	expect(ru).toMatch(/Не влезли\s+Обрезано/);
+	expect(ru).toMatch(/›\s*50\s+0 → 2\s+0 → 0\s+Стоимость #7/);
+	expect(ru.match(/50\s+0 → 2/g)).toHaveLength(1);
+	keys(editor, esc, "l");
+	expect(apply(editor).activePreset).toBe("Dense");
+	keys(editor, "z");
+	clean(editor);
+	keys(editor, "y");
+	expect(apply(editor).layout).toEqual(dense);
+});
+
+test("repair undo restores the loss and width in comparison without applying the draft", () => {
+	const opening: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+	const original = structuredClone(opening);
+	const editor = new Editor(opening, [], "en", false);
+	keys(editor, "b");
+	screen(editor, 100, 18);
+	keys(editor, right);
+	const before = screen(editor, 100, 18);
+	expect(before).toMatch(/1\/5.*E Segments.*Cost #4/);
+	keys(editor, "e", " ", "b");
+	const fixed = screen(editor, 100, 18);
+	expect(fixed).toContain("30 / 100");
+	expect(fixed).toMatch(/1\/4.*E Segments/);
+	keys(editor, "\t");
+	expect(screen(editor, 100, 12)).toMatch(/›\s*30\s+5 → 4/);
+	keys(editor, "\r", "z");
+	expect(screen(editor, 100, 18)).toBe(before);
+	expect(fixed).toContain("Z Undo");
+	keys(editor, "\t");
+	expect(screen(editor, 100, 12)).toMatch(/›\s*30\s+5 → 5/);
+	keys(editor, esc);
+	expect(editor.input(esc)).toEqual({ type: "cancel" });
+	expect(opening).toEqual(original);
+});
+
+function repeatedLoad() {
+	const dense: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+	const editor = new Editor(layout(), [personal(), { name: "Dense", layout: dense }], "en", false);
+	// Load the same Dense object on either side of My night.
+	keys(editor, end, " ", "\x1b[A", " ", down, " ", "b");
+	screen(editor, 100, 14);
+	keys(editor, right);
+	expect(screen(editor, 100, 14)).toMatch(/1\/5.*E Segments.*Cost #4/);
+	keys(editor, "e");
+	return editor;
+}
+
+test("repair after repeated loads cannot undo an older load after E Z B", () => {
+	const editor = repeatedLoad();
+	keys(editor, "z", "b");
+	const view = screen(editor, 100, 14);
+	keys(editor, "z", esc);
+	expect(apply(editor).activePreset).toBe("My night");
+	expect(view).not.toContain("Z Undo");
+});
+
+test("repair after repeated loads still undoes a real edit after E", () => {
+	const editor = repeatedLoad();
+	keys(editor, " ", "b");
+	expect(screen(editor, 100, 14)).toMatch(/1\/4.*E Segments/);
+	keys(editor, "z");
+	expect(screen(editor, 100, 14)).toMatch(/1\/5.*E Segments/);
+	keys(editor, esc);
+	expect(apply(editor).activePreset).toBe("Dense");
+});
+
+for (const lang of ["ru", "en"] as const) {
+	for (const rows of [5, 4]) {
+		test(`narrow repair target hint follows +/- at 20×${rows} (${lang})`, () => {
+			const dense: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+			const editor = new Editor(dense, [], lang, false);
+			keys(editor, "b", "\t");
+			screen(editor, 20, rows);
+			keys(editor, down, "\r");
+			const hint = () => {
+				const view = screen(editor, 20, rows);
+				expect(view).toContain("30 / 20");
+				return view.split("\n").at(-1);
+			};
+			const first = hint();
+			keys(editor, "+");
+			const next = hint();
+			keys(editor, "-");
+			const previous = hint();
+			expect([first, next, previous]).toEqual([
+				expect.stringMatching(/1\/5.*#4/),
+				expect.stringMatching(/2\/5.*#5/),
+				expect.stringMatching(/1\/5.*#4/),
+			]);
+		});
+
+		test(`narrow repair estimate after Tab Enter at 20×${rows} (${lang})`, () => {
+			const dense: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+			const editor = new Editor(dense, [], lang, false);
+			keys(editor, "b", "\t");
+			screen(editor, 20, rows);
+			keys(editor, down, "\r");
+			const view = screen(editor, 20, rows);
+			expect(view).toContain(lang === "ru" ? "До" : "Before");
+			expect(view).toContain(lang === "ru" ? "После" : "After");
+			if (rows === 5) expect(view).toContain(lang === "ru" ? "Не влезли:" : "No space:");
+			expect(view).toContain("30 / 20");
+			expect(view).toContain(lang === "ru" ? "Расчёт" : "Est.");
+		});
+
+		test(`compact repair comparison after Tab Enter at ${rows} rows (${lang})`, () => {
+			const dense: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+			const editor = new Editor(dense, [], lang, false);
+			keys(editor, "b");
+			screen(editor, 100, rows);
+			keys(editor, right, "\t");
+			screen(editor, 100, rows);
+			keys(editor, "\r");
+			const view = screen(editor, 100, rows);
+			if (rows === 5) {
+				const loss = lang === "ru" ? "Не влезли: Стоимость #4" : "No space: Cost #4";
+				expect(view.split("\n").filter(line => line.includes(loss)).length).toBeGreaterThan(0);
+			} else {
+				expect(view).toContain(lang === "ru" ? "После · черновик · причин: 1" : "After · draft · reasons: 1");
+			}
+		});
+	}
+}
+
+test("repair undo in Russian cannot consume an earlier preset change or follow a stale loss", () => {
+	const dense: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+	const editor = new Editor(layout(), [{ name: "Dense", layout: dense }], "ru", false);
+	keys(editor, end, " ", "и");
+	expect(screen(editor, 30, 14)).toContain("E/У");
+	keys(editor, "у", " ", "и");
+	expect(screen(editor, 80, 16)).toContain("Z/Я Отменить");
+	keys(editor, "я", "я", "у");
+	const restored = screen(editor, 80, 16);
+	expect(restored).toContain("30 / 80");
+	expect(restored).toMatch(/1\/5.*E\/У.*#4/);
+	keys(editor, esc, "я");
+	clean(editor);
+});
+
+test("leaving a repair comparison and discarding the edit preserves the profile", () => {
+	const opening: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+	const original = structuredClone(opening);
+	const editor = new Editor(opening, [], "ru", false);
+	keys(editor, "и");
+	expect(screen(editor, 30, 14)).toContain("E/У");
+	keys(editor, "у", " ", "и");
+	expect(screen(editor, 80, 16)).toContain("30 / 80");
+	keys(editor, esc, esc, end);
+	expect(editor.input("\r")).toEqual({ type: "cancel" });
+	expect(opening).toEqual(original);
+});
+
+test("comparison jumps to the selected draft loss and rechecks the same width without applying", () => {
+	const dense: Layout = { ...layout(), leftSegments: ["session_name", ...Array<"cost">(8).fill("cost")], rightSegments: [], separator: "pipe" };
+	const compact: Layout = { ...dense, leftSegments: ["session_name", "cost"] };
+	const editor = new Editor(dense, [{ name: "Compact", layout: compact }], "en", false);
+	keys(editor, "b", "\t");
+	expect(screen(editor, 100, 14)).toMatch(/\s30\s+5 → 5/);
+	keys(editor, down, "e", "\r");
+	const details = screen(editor, 100, 14);
+	expect(details).toContain("30 / 100");
+	expect(details).toContain("Band hides: Session title");
+	expect(details).toContain("No space: Cost #4");
+	keys(editor, "+", "e");
+	const selected = screen(editor, 100, 16);
+	expect(selected).toMatch(/› Cost\s+Left 6\/9/);
+	expect(selected).toContain("B Back to 30");
+	expect(details).toMatch(/-\/\+.*1\/5.*E Segments.*Cost #4/);
+	keys(editor, "b");
+	expect(screen(editor, 100, 14)).toContain("30 / 100");
+	keys(editor, "l", "-");
+	expect(screen(editor, 100, 14)).toMatch(/-\/\+.*5\/5.*E\/У Состав.*Стоимость #8/);
+	keys(editor, "у");
+	expect(screen(editor, 100, 16)).toContain("B/И Назад к 30");
+	keys(editor, " ", "и", "l");
+	const fixed = screen(editor, 45, 14);
+	expect(fixed).toContain("30 / 45");
+	expect(fixed).not.toContain("No display changes");
+	keys(editor, backTab);
+	expect(screen(editor, 45, 12)).toMatch(/›\s*30\s+5 → 4/);
+	keys(editor, "\r", "\r", "z");
+	clean(editor);
+
+	// A loss only in the opening layout and a band-hidden title are not draft width losses.
+	keys(editor, backTab, end, " ", "b");
+	const fits = screen(editor, 45, 14);
+	expect(fits).toContain("Before No space");
+	expect(fits).toContain("Band hides");
+	expect(fits).not.toContain("E Segments");
+	keys(editor, "+", "e", esc);
+	expect(apply(editor).activePreset).toBe("Compact");
+
+	const clocks = new Editor({ ...dense, leftSegments: [], rightSegments: Array<"time">(12).fill("time") }, [], "en", false);
+	keys(clocks, "b");
+	expect(screen(clocks, 45, 14)).toContain("No space: Clock");
+	keys(clocks, "e", "e", right, "b");
+	expect(screen(clocks, 45, 14)).not.toContain("E Segments");
+	keys(clocks, "e", esc);
+	expect(screen(clocks, 45, 14)).toContain("› Time format");
+	keys(clocks, "\r", "b");
+	const edited = screen(clocks, 100, 18);
+	expect(edited).toContain("45 / 100");
+	expect(edited).toContain("Clock · Time format");
+	keys(clocks, esc, "z");
+	clean(clocks);
+
+	const session: SessionView = { ...demo, shape: "rule", facts: { ...demo.facts, sessionName: "X".repeat(28) } };
+	const title = new Editor({ ...layout(), leftSegments: [], rightSegments: ["session_name"] }, [], "en", false, { session });
+	keys(title, "b");
+	expect(screen(title, 30, 14)).toMatch(/E Segments\s+Session title/);
+	keys(title, "e");
+	expect(screen(title, 45, 14)).toMatch(/› Session title\s+Right 1\/1/);
+	keys(title, "b");
+	expect(screen(title, 45, 14)).toContain("30 / 45");
+	session.facts = { ...session.facts, sessionName: "Short" };
+	expect(screen(title, 45, 14)).not.toContain("E Segments");
+	keys(title, "e", esc);
+	clean(title);
+});
+
+test("comparison ignores the old jump after resizing in the width overview before details redraw", () => {
+	const dense: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+	const editor = new Editor(dense, [], "en", false);
+	keys(editor, "b");
+	expect(screen(editor, 45, 14)).toMatch(/E Segments.*Cost #6/);
+	keys(editor, "\t");
+	expect(screen(editor, 80, 14)).toMatch(/›\s*80\s+0 → 0\s+0 → 0/);
+	keys(editor, "\r", "e");
+	const details = screen(editor, 80, 14);
+	expect(details).toContain("80 / 80");
+	expect(details).not.toContain("E Segments");
+});
+
+test("comparison ignores stale draft loss targets before the next render", () => {
+	const current: Layout = { ...layout(), leftSegments: [], rightSegments: ["session_name"] };
+	for (const change of ["\x1b[15~", "v", "checkout"]) {
+		const session: SessionView = { ...demo, shape: "rule", facts: { ...demo.facts, sessionName: "X".repeat(28) } };
+		const short = { ...session.facts, sessionName: "Short" };
+		const editor = new Editor(current, [], "en", false, { session, refresh: () => ({ ...session, facts: short }) });
+		keys(editor, "b");
+		expect(screen(editor, 30, 14)).toContain("E Segments");
+		if (change === "checkout") session.facts = short;
+		else keys(editor, change);
+		keys(editor, "e");
+		const updated = screen(editor, 30, 14);
+		expect(updated).toContain("30 / 30");
+		expect(updated).not.toContain("E Segments");
+		keys(editor, esc);
+		clean(editor);
+	}
+});
+
+test("comparison distinguishes draft loss copies at 20 columns in Russian", () => {
+	const dense: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+	const editor = new Editor(dense, [], "ru", false);
+	keys(editor, "и");
+	expect(screen(editor, 20, 12)).toContain("20 / 20");
+	keys(editor, right);
+	expect(screen(editor, 20, 12)).toMatch(/-\/\+.*1\/5.*E\/У.*#4/);
+	keys(editor, "+");
+	expect(screen(editor, 20, 12)).toMatch(/-\/\+.*2\/5.*E\/У.*#5/);
+	keys(editor, "у");
+	expect(screen(editor, 45, 12)).toMatch(/› Стоимость\s+Слева 5\/8/);
+});
+
+test("a narrower draft can restore space without hiding missing readings or gauge transfers in details", () => {
+	const opening: Layout = { ...layout(), leftSegments: Array<"cost">(8).fill("cost"), rightSegments: [], separator: "pipe" };
+	const draft: Layout = { ...opening, leftSegments: ["cost", "context_pct", "pr", "token_in"] };
+	const session = { ...demo, facts: { ...demo.facts, git: undefined, usage: { ...demo.facts.usage, input: 0 } } };
+	const editor = new Editor(opening, [{ name: "Compact", layout: draft }], "en", false, { session });
+	keys(editor, end, " ", "b", "\t");
+	expect(screen(editor, 30, 10)).toMatch(/›\s*30\s+5 → 0\s+0 → 0/);
+	keys(editor, "\r");
+	const details = screen(editor, 30, 24);
+	expect(details).toContain("Zero: Input tokens");
+	expect(details).toContain("Gauge: Context %");
+	expect(details).toMatch(/Demo only: Pull\s+request/);
+});
+
+test("width overview keeps both two-digit counts visible at 20 columns", () => {
+	const opening: Layout = { ...layout(), leftSegments: Array<"cost">(15).fill("cost"), rightSegments: [], separator: "pipe" };
+	const dense: Layout = { ...opening, leftSegments: [...opening.leftSegments, "cost"] };
+	for (const language of ["ru", "en"] as const) {
+		const editor = new Editor(opening, [{ name: "Dense", layout: dense }], language, true);
+		keys(editor, end, " ", "\x1b[H", "b", "\t");
+		expect(screen(editor, 20, 10)).toMatch(/›\s*20\s+\d{2}→\d{2}\s+0→0/);
+		keys(editor, "\x1b[A", "\r");
+		const heading = screen(editor, 20, 10).split("\n")[0]!;
+		expect(heading).toContain(language === "ru" ? "Расчёт" : "Est.");
+		expect(heading).toContain("160 / 20");
+	}
+});
+test("width overview distinguishes clipping, updates both sides on snapshot changes and keeps focus on a short terminal", () => {
+	const current: Layout = { ...layout(), leftSegments: [], rightSegments: ["session_name"] };
+	const short = { ...demo.facts, sessionName: "Short" };
+	const long = { ...demo.facts, sessionName: "X".repeat(28) };
+	const session: SessionView = { ...demo, shape: "rule", facts: long };
+	const editor = new Editor(current, [], "ru", false, { session, refresh: () => ({ ...session, facts: long }) });
+	keys(editor, "и", "\t");
+	expect(screen(editor, 30, 10)).toMatch(/›\s*30\s+0 → 0\s+1 → 1/);
+	session.facts = short;
+	expect(screen(editor, 30, 10)).toMatch(/›\s*30\s+0 → 0\s+0 → 0/);
+	keys(editor, "\x1b[15~");
+	expect(screen(editor, 30, 10)).toMatch(/›\s*30\s+0 → 0\s+1 → 1/);
+	keys(editor, "м");
+	const sample = screen(editor, 30, 10);
+	expect(sample).toContain("Демо");
+	expect(sample).toMatch(/›\s*30\s+0 → 0\s+0 → 0/);
+	keys(editor, "\x1b[A");
+	expect(screen(editor, 30, 5)).toMatch(/›\s*~160/);
+	expect(screen(editor, 20, 5)).toContain("~160");
+	keys(editor, "\r");
+	expect(screen(editor, 30, 10)).toContain("160 / 30");
+	keys(editor, esc);
+	clean(editor);
 });
 
 test("comparison shares refreshed facts, conceals the live model in demo and returns to the inspector", () => {

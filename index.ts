@@ -74,7 +74,7 @@ type SaveAction = Exclude<Action, { type: "cancel" }>;
 
 type SaveResult = { error: string } | {
 	ru: boolean;
-	restoring: boolean;
+	restoring: "restore" | "previous" | false;
 	target: Snapshot;
 	next: Library;
 	writeProfile: boolean;
@@ -86,25 +86,35 @@ async function persist(action: SaveAction, host: Profile, before: Snapshot, file
 	if (!equal(before, host.snapshot())) {
 		throw new Error(ru ? "Настройки изменились. Открой /statusline заново." : "Settings changed. Reopen /statusline.");
 	}
-	const restoring = action.type === "restore";
-	const libraryOnly = !restoring && action.libraryOnly;
-	const target = restoring ? library!.original : libraryOnly ? before : applyDraft(before, action.layout);
-	const next: Library = {
-		...library, version: 1, original: library?.original ?? before,
-		lang: restoring ? library!.lang : action.lang,
-		presets: restoring ? library!.presets : action.presets,
-	};
-	if (!restoring && action.activePreset) next.activePreset = action.activePreset;
-	else delete next.activePreset;
-	if (restoring || action.detached) next.detached = true;
-	else delete next.detached;
-	if (!libraryOnly) {
-		if (!restoring && action.showZeros) next.showZeros = true;
-		else delete next.showZeros;
-		if (!restoring && action.zeroColor) next.zeroColor = action.zeroColor;
-		else delete next.zeroColor;
+	const restoring = action.type === "apply" ? false : action.type;
+	let target: Snapshot;
+	let next: Library;
+	if (action.type === "apply") {
+		target = action.libraryOnly ? before : applyDraft(before, action.layout);
+		next = { ...library, version: 1, original: library?.original ?? before, lang: action.lang, presets: action.presets };
+		if (action.activePreset) next.activePreset = action.activePreset;
+		else delete next.activePreset;
+		if (action.detached) next.detached = true;
+		else delete next.detached;
+	} else {
+		const saved = action.type === "previous" ? library?.previous?.snapshot : library?.original;
+		if (!library || !saved) throw new Error(ru ? "Нет снимка для восстановления" : "No saved line to restore");
+		target = saved;
+		next = { ...library, detached: true };
+		delete next.activePreset;
 	}
 	const writeProfile = !equal(target, before);
+	if (action.type !== "apply" || !action.libraryOnly) {
+		const zeros = action.type === "apply" ? action : action.type === "previous" ? library?.previous : undefined;
+		if (zeros?.showZeros) next.showZeros = true;
+		else delete next.showZeros;
+		if (zeros?.zeroColor) next.zeroColor = zeros.zeroColor;
+		else delete next.zeroColor;
+		if (writeProfile || !!next.showZeros !== !!library?.showZeros || next.zeroColor !== library?.zeroColor) {
+			next.previous = { snapshot: before, showZeros: !!library?.showZeros };
+			if (library?.zeroColor) next.previous.zeroColor = library.zeroColor;
+		}
+	}
 	let verified: boolean | undefined;
 	try {
 		await saveLibrary(file, library, next, writeProfile ? async () => { verified = await host.write(target, before); } : undefined);
@@ -119,9 +129,9 @@ async function persist(action: SaveAction, host: Profile, before: Snapshot, file
 }
 
 export default function statuslineStudio(api: ExtensionAPI) {
-	const agentDir = api.pi.settings.getAgentDir();
-	const file = join(agentDir, "statusline-studio.json");
+	const libraryName = "statusline-studio.json";
 	function zeroOptions() {
+		const file = join(api.pi.settings.getAgentDir(), libraryName);
 		try {
 			const library = readLibrary(file);
 			if (!library?.showZeros) return;
@@ -137,6 +147,10 @@ export default function statuslineStudio(api: ExtensionAPI) {
 		description: "Statusline Studio · Edit layouts and presets / Настроить строку состояния [ru|en|recover]",
 		async handler(args, ctx) {
 			if (!ctx.hasUI) throw new Error("/statusline requires interactive OMP");
+			const agentDir = api.pi.settings.getAgentDir();
+			const file = join(agentDir, libraryName);
+			const switched = () => api.pi.settings.getAgentDir() !== agentDir;
+			const conflict = "Profile changed · Профиль изменился";
 			const requested = args.trim().toLowerCase();
 			if (requested !== "" && requested !== "ru" && requested !== "en" && requested !== "recover") {
 				ctx.ui.notify("/statusline [ru|en|recover]", "warning");
@@ -150,6 +164,7 @@ export default function statuslineStudio(api: ExtensionAPI) {
 					if (!await ctx.ui.confirm("Statusline Studio", ru
 						? `Восстановить библиотеку из .bak? Пресетов в копии: ${count}. Строка OMP не изменится.`
 						: `Recover library from .bak (${count} presets)? The OMP status line will not change.`)) return;
+					if (switched()) throw new Error(conflict);
 					recovery.restore();
 					updateZeros(ctx, zeroOptions());
 					ctx.ui.notify(ru ? "Библиотека восстановлена" : "Preset library recovered", "info");
@@ -180,18 +195,28 @@ export default function statuslineStudio(api: ExtensionAPI) {
 						}
 						return snapshot;
 					};
+					const previous = library?.previous;
 					const editor = new Editor(initialDraft(before), library?.presets ?? [], lang, !!library, {
 						nativePreset: before.values.preset, savedLang: library?.lang ?? lang, activePreset: library?.activePreset, detached: library?.detached,
 						showZeros: library?.showZeros, zeroColor: library?.zeroColor, session: refresh(), refresh,
 						exchange: presetExchange(agentDir),
-					});
+					}, previous && { layout: initialDraft(previous.snapshot), showZeros: previous.showZeros, zeroColor: previous.zeroColor });
+					let width = 0, height = 0;
 					return {
-						render: (columns: number) => editor.render(columns, ui.size().rows),
+						render(columns: number) {
+							if (switched()) return [conflict.slice(0, columns)];
+							width = columns;
+							height = ui.size().rows;
+							return editor.render(width, height);
+						},
 						handleInput(data: string) {
 							if (saving || closed) return;
+							if (switched()) return done({ error: conflict });
 							const result = editor.input(data);
 							if (!result) return ui.requestRender();
 							if (result.type === "cancel") return done(undefined);
+							const size = ui.size();
+							if (result.type === "previous" && (width !== size.columns || height !== size.rows)) return ui.requestRender();
 							saving = true;
 							void persist(result, host, before, file, library).then(done, error => {
 								if (closed) return;
@@ -204,6 +229,10 @@ export default function statuslineStudio(api: ExtensionAPI) {
 					};
 				}, { overlay: true, fullscreen: true });
 				if (!saved) return;
+				if (switched()) {
+					updateZeros(ctx, zeroOptions());
+					throw new Error(conflict);
+				}
 				if ("error" in saved) {
 					updateZeros(ctx, zeroOptions());
 					throw new Error(saved.error);
@@ -216,7 +245,8 @@ export default function statuslineStudio(api: ExtensionAPI) {
 					return;
 				}
 				updateZeros(ctx, next.showZeros ? { layout: initialDraft(target), lang: next.lang, zeroColor: next.zeroColor } : undefined);
-				if (restoring) ctx.ui.notify(ru ? "Исходная строка восстановлена" : "Original status line restored", "info");
+				if (restoring === "previous") ctx.ui.notify(ru ? "Предыдущая строка восстановлена" : "Previous status line restored", "info");
+				else if (restoring) ctx.ui.notify(ru ? "Исходная строка восстановлена" : "Original status line restored", "info");
 				else if (!writeProfile) ctx.ui.notify(ru ? "Библиотека сохранена · профиль без изменений" : "Library saved · profile unchanged", "info");
 				else {
 					const name = next.activePreset ?? (ru ? "своя раскладка" : "custom layout");

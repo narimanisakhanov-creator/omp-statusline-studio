@@ -221,7 +221,7 @@ test("a rule chip loses part of a fitted title at the two-cell frame boundary", 
 		expect(visibilityHint(row, 0, columns, data, 0)).toBe("Обрезано по ширине");
 		const state = { layout: row, showZeros: false };
 		const lines = new Comparison().render(columns, 12, 0, "Снимок", state, state,
-			(s, cells) => preview(s.layout, cells, data), (s, cells) => lossSummary(s.layout, cells, data, 0));
+			(s, cells) => preview(s.layout, cells, data), data);
 		const text = Bun.stripANSI(lines.join("\n"));
 		expect(text).not.toContain("без потерь");
 		expect(text).toContain("Обрезано:");

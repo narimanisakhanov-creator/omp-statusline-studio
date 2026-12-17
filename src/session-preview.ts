@@ -4,7 +4,7 @@ import { shortenPath } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import { truncate, truncateStart } from "@oh-my-pi/pi-tui/text/width";
 import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 import { formatDuration, formatNumber, sanitizeText } from "@oh-my-pi/pi-utils";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { costLabel } from "./billing.ts";
 import type { Layout, Segment } from "./model.ts";
@@ -55,12 +55,13 @@ function directory(f: StatusFacts, opts: Layout["segmentOptions"]["path"] = {}):
 		const { projectName, worktreeName } = f.worktree;
 		text = f.git?.branch === worktreeName ? projectName : `${projectName}/${worktreeName}`;
 		icon = "worktree";
-	} else if (f.home) {
+	} else {
+		const home = f.home ?? homedir();
 		if (strip) {
 			const dir = resolve(text);
-			const scratch = [tmpdir(), join(f.home, "tmp"), "/tmp", "/var/tmp"];
+			const scratch = [tmpdir(), join(home, "tmp"), "/tmp", "/var/tmp"];
 			if (process.platform === "darwin") scratch.push("/private/tmp", "/private/var/tmp");
-			const roots = [...scratch, join(f.home, "Projects"), join(f.home, "repos"), "/work"];
+			const roots = [...scratch, join(home, "Projects"), join(home, "repos"), "/work"];
 			for (const [i, root] of roots.entries()) {
 				const prefix = resolve(root) + sep;
 				if (dir.startsWith(prefix) || dir === prefix.slice(0, -1)) {
@@ -70,7 +71,7 @@ function directory(f: StatusFacts, opts: Layout["segmentOptions"]["path"] = {}):
 				}
 			}
 		}
-		if (opts.abbreviate !== false) text = shortenPath(text, f.home);
+		if (opts.abbreviate !== false) text = shortenPath(text, home);
 	}
 	const cut = opts.truncate === "end" ? truncate : truncateStart;
 	const s = "statusLinePath";

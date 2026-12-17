@@ -19,7 +19,11 @@ export type Values = Layout & { preset: keyof typeof native | "custom" };
 export type Field = keyof Values;
 export const fields = [...Object.keys(standard), "preset"] as Field[];
 export interface Snapshot { values: Values; assigned: Field[] }
-export interface Library {
+interface ZeroSettings {
+	showZeros?: boolean;
+	zeroColor?: "accent" | "success" | "warning";
+}
+export interface Library extends ZeroSettings {
 	version: 1;
 	lang: Lang;
 	presets: Preset[];
@@ -27,8 +31,8 @@ export interface Library {
 	activePreset?: string;
 	// Unlike legacy v1 files with no name, an explicit unlink must not infer an alias.
 	detached?: true;
-	showZeros?: boolean;
-	zeroColor?: "accent" | "success" | "warning";
+	// Keep native presets and explicit vs inherited settings, not just the visible draft.
+	previous?: { snapshot: Snapshot; showZeros: boolean; zeroColor?: ZeroSettings["zeroColor"] };
 }
 
 export function initialDraft({ values }: Snapshot): Layout {
@@ -92,13 +96,22 @@ export function validate(snapshot: unknown): asserts snapshot is Snapshot {
 	guard(Array.isArray(snapshot.assigned) && snapshot.assigned.every(k => fields.includes(k)));
 }
 
+function checkZeroSettings(data: ZeroSettings) {
+	guard(data.showZeros === undefined || typeof data.showZeros === "boolean");
+	guard(data.zeroColor === undefined || data.zeroColor === "accent" || data.zeroColor === "success" || data.zeroColor === "warning");
+}
+
 function checkLibrary(data: Library) {
 	guard(record(data) && data.version === 1 && (data.lang === "ru" || data.lang === "en"));
 	validate(data.original);
 	guard(data.activePreset === undefined || (typeof data.activePreset === "string" && validName(data.activePreset)));
 	guard(data.detached === undefined || (data.detached === true && data.activePreset === undefined));
-	guard(data.showZeros === undefined || typeof data.showZeros === "boolean");
-	guard(data.zeroColor === undefined || data.zeroColor === "accent" || data.zeroColor === "success" || data.zeroColor === "warning");
+	checkZeroSettings(data);
+	if (data.previous !== undefined) {
+		guard(record(data.previous) && typeof data.previous.showZeros === "boolean");
+		validate(data.previous.snapshot);
+		checkZeroSettings(data.previous);
+	}
 	guard(Array.isArray(data.presets) && data.presets.length <= 100);
 	for (const p of data.presets) {
 		guard(record(p) && typeof p.name === "string" && validName(p.name));

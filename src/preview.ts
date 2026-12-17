@@ -235,15 +235,15 @@ const labels = {
 	settings: ["Настройки", "Settings"], band: ["Скрыто band", "Band hides"], gauge: ["В шкале", "Gauge"], badge: ["Один значок", "One badge"],
 } as const;
 
-export function lossSummary(layout: Layout, cells: number, view: SessionView, lang: 0 | 1): string[] {
+export interface LossTarget {
+	position: number;
+	name: string;
+	copy?: number;
+}
+
+function namedLosses(layout: Layout, cells: number, view: SessionView, lang: 0 | 1,
+	add: (reason: Reason, label: string, position?: number, copy?: number) => void) {
 	const { ids, reasons, agents, jobs } = losses(layout, cells, view);
-	const groups = new Map<keyof typeof labels, string[]>();
-	const add = (reason: Reason, label: string) => {
-		const key = reason === "git" || reason === "vim" ? "settings" : reason === "empty" ? "missing" : reason;
-		const group = groups.get(key);
-		if (group) group.push(label);
-		else groups.set(key, [label]);
-	};
 	const total = new Map<Segment, number>(), seen = new Map<Segment, number>();
 	for (const id of ids) total.set(id, (total.get(id) ?? 0) + 1);
 	ids.forEach((id, i) => {
@@ -254,11 +254,46 @@ export function lossSummary(layout: Layout, cells: number, view: SessionView, la
 		const name = segments[id][lang];
 		if (reason === "badge") {
 			if (copy === 2) add(reason, `${name} ×${total.get(id)}`);
-		} else if (id === "subagents" && reason === "space") add(reason, lang ? "Subagents badge" : "Значок субагентов");
-		else add(reason, total.get(id)! > 1 ? `${name} #${copy}` : name);
+		} else if (id === "subagents" && reason === "space") add(reason, lang ? "Subagents badge" : "Значок субагентов", i);
+		else if (total.get(id)! > 1) add(reason, `${name} #${copy}`, i, copy);
+		else add(reason, name, i);
 	});
 	if (agents) add(agents, lang ? "Subagents badge" : "Значок субагентов");
 	if (jobs) add(jobs, lang ? "Jobs badge" : "Значок задач");
+}
+
+export interface WidthImpact {
+	dropped: number;
+	clipped: number;
+	example?: string;
+}
+
+// A gauge transfer, missing reading or hidden setting isn't a width regression.
+export function widthImpact(layout: Layout, cells: number, view: SessionView, lang: 0 | 1): WidthImpact {
+	let dropped = 0, clipped = 0;
+	let example: string | undefined;
+	namedLosses(layout, cells, view, lang, (reason, name) => {
+		if (reason === "space") {
+			if (!dropped) example = name;
+			dropped++;
+		} else if (reason === "clipped") {
+			example ??= name;
+			clipped++;
+		}
+	});
+	return { dropped, clipped, example };
+}
+
+export function lossSummary(layout: Layout, cells: number, view: SessionView, lang: 0 | 1, targets?: LossTarget[]): string[] {
+	const groups = new Map<keyof typeof labels, string[]>();
+	namedLosses(layout, cells, view, lang, (reason, label, position, copy) => {
+		// Automatic badges have no editable slot. Keep them and non-width reasons in the explanation only.
+		if (position !== undefined && (reason === "space" || reason === "clipped")) targets?.push({ position, name: label, copy });
+		const key = reason === "git" || reason === "vim" ? "settings" : reason === "empty" ? "missing" : reason;
+		const group = groups.get(key);
+		if (group) group.push(label);
+		else groups.set(key, [label]);
+	});
 	const lines: string[] = [];
 	for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
 		const names = groups.get(key);

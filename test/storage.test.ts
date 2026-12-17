@@ -112,6 +112,20 @@ libraryTest("first save seeds a private backup; unchanged Apply preserves the pr
 	for (const path of [file, backup]) expect(statSync(path).mtimeMs).toBe(1000);
 });
 
+libraryTest("invalid previous profile snapshots and zero settings cannot be used for restore or backup", async (file, initial) => {
+	const previous = { snapshot: initial.original, showZeros: true, zeroColor: "warning" as const };
+	const valid = { ...initial, previous };
+	await saveLibrary(file, undefined, valid);
+	expect(readLibrary(file)).toEqual(valid);
+	const values = { ...initial.original.values, leftSegments: ["unknown"] };
+	for (const bad of [null, {}, { ...previous, snapshot: { ...initial.original, values } },
+		{ ...previous, snapshot: { ...initial.original, assigned: ["unknown"] } },
+		{ ...previous, showZeros: "false" }, { ...previous, zeroColor: "rainbow" }]) {
+		writeFileSync(file, JSON.stringify({ ...initial, previous: bad }));
+		expect(() => readLibrary(file)).toThrow();
+	}
+});
+
 libraryTest("first failed flush leaves no phantom library, backup or lock", async (file, initial) => {
 	await expect(saveLibrary(file, undefined, initial, async () => {
 		expect(readLibrary(file + ".bak")).toEqual(initial);
