@@ -29,6 +29,10 @@ jobs:
         run: bun run typecheck
       - if: ${{ !inputs.omp_versions }}
         run: bun test
+      - name: Interactive OMP smoke (temporary profiles, RU and EN)
+        if: ${{ !inputs.omp_versions }}
+        timeout-minutes: 5
+        run: bun run smoke
       - name: Check each candidate in a disposable copy and summarize
         if: inputs.omp_versions
         env:

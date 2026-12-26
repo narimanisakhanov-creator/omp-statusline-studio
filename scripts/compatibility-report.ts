@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { segmentFields } from "../src/fields.ts";
 import { baseLayout, gauges, segments, separators, type Segment } from "../src/model.ts";
-import { fields, type Values } from "../src/storage.ts";
+import type { Values } from "../src/storage.ts";
 
 interface Sources {
 	schema?: string;
@@ -88,7 +88,8 @@ export function statusReport(version: string, { schema, settings, options, chang
 	compare("Separators", catalog(schema, "STATUS_LINE_SEPARATOR_VALUES"), separators);
 	compare("Context modes", catalog(schema, "CONTEXT_LINE_MODE_VALUES"), gauges);
 	compare("Native presets", catalog(schema, "STATUS_LINE_PRESET_VALUES"), Object.keys(presets));
-	compare("Settings", status.length ? status : undefined, fields.map(key => `statusLine.${key}`));
+	// Selection and the privileged PR job run before installation. Never import runtime SDK code here.
+	compare("Settings", status.length ? status : undefined, Object.keys({ ...baseLayout(), preset: "custom" }).map(key => `statusLine.${key}`));
 	compare("Segment controls", optionKeys(options), studioOptions());
 	const bar = catalog(schema, "COMPOSER_BAR_ITEMS");
 	if (bar || ids.includes("composer.bar")) {

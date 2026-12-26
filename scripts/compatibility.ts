@@ -73,6 +73,50 @@ export function requireMature(plan: Plan, version: string) {
 	throw new Error("Expected a published, non-deprecated stable OMP version at or below latest");
 }
 
+export function sdkCandidate(plan: Plan, sdk: string) {
+	if (!exact(sdk)) throw new Error("Expected an exact SDK pin");
+	const version = plan.ready.at(-1);
+	if (version && Bun.semver.order(version, sdk) > 0) return requireMature(plan, version);
+}
+
+// Change only the SDK pin. Peer support and the compatibility checkpoint are manual decisions.
+export function sdkManifest(source: string, version: string) {
+	const manifest: Manifest = JSON.parse(source);
+	const sdk = manifest.devDependencies[agent];
+	if (!exact(version) || !exact(sdk) || Bun.semver.order(version, sdk) <= 0) throw new Error("Expected a stable SDK upgrade");
+	const next = source.replace(/("devDependencies"\s*:\s*\{[^{}]*?"@oh-my-pi\/pi-coding-agent"\s*:\s*")[^"]+"/, `$1${version}"`);
+	const expected = { ...manifest, devDependencies: { ...manifest.devDependencies, [agent]: version } };
+	if (JSON.stringify(JSON.parse(next)) !== JSON.stringify(expected)) throw new Error("Unexpected package.json structure");
+	return next;
+}
+
+export function verifiedSdkLock(directory = process.env.RUNNER_TEMP, digest = process.env.SDK_DIGEST) {
+	if (!directory || !digest) throw new Error("Missing SDK artifact or digest");
+	const lock = readFileSync(join(directory, "sdk-lock", "bun.lock"));
+	if (Bun.SHA256.hash(lock, "hex") !== digest) throw new Error("SDK lock digest mismatch");
+	return lock;
+}
+
+function prepareSdk(source: string, version: string) {
+	const directory = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "omp-sdk-"));
+	try {
+		writeFileSync(join(directory, "package.json"), sdkManifest(source, version));
+		const path = join(directory, "bun.lock");
+		cpSync("bun.lock", path);
+		if (run(directory, "install", "--lockfile-only", "--ignore-scripts", "--registry", registry, "--minimum-release-age", String(ageSeconds)) !== "passed") {
+			throw new Error("SDK lock generation failed");
+		}
+		const lock = readFileSync(path);
+		const data = Bun.JSONC.parse(lock.toString()) as { workspaces: Record<string, Manifest>; packages: Record<string, string[]> };
+		if (data.workspaces[""].devDependencies[agent] !== version || data.packages[agent][0] !== `${agent}@${version}`) {
+			throw new Error("Generated lock does not pin the requested SDK");
+		}
+		return lock;
+	} finally {
+		rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+	}
+}
+
 function releaseLink(version: string) {
 	return `[${version}](https://github.com/can1357/oh-my-pi/releases/tag/v${version})`;
 }
@@ -91,10 +135,11 @@ export function planSummary({ highestPeer, checkpoint, latest, ready, waiting }:
 }
 
 type Outcome = "passed" | "failed" | "skipped";
-interface Checks { install: Outcome; typecheck: Outcome; tests: Outcome }
+interface Checks { install: Outcome; typecheck: Outcome; tests: Outcome; report?: Outcome }
 
-export function resultSummary(version: string, os: string, { install, typecheck, tests }: Checks) {
+export function resultSummary(version: string, os: string, { install, typecheck, tests, report }: Checks) {
 	const status = install !== "passed" ? "inconclusive · registry or setup failed; compatibility not tested"
+		: report === "failed" ? "inconclusive · package report failed; inspect logs"
 		: typecheck === "skipped" || tests === "skipped" ? "inconclusive · incomplete checks"
 		: typecheck === "passed" && tests === "passed" ? "checks passed" : "checks failed · inspect logs";
 	return `## OMP ${releaseLink(version)} · ${os} · ${status}\n\n| Install | Typecheck | Tests |\n| --- | --- | --- |\n| ${install} | ${typecheck} | ${tests} |`;
@@ -134,11 +179,15 @@ function install(directory: string, manifest: Manifest, version: string) {
 	if (run(directory, "install", "--ignore-scripts", "--registry", registry, "--minimum-release-age", String(ageSeconds)) !== "passed") {
 		throw new Error("Candidate installation failed");
 	}
+	// Release tests must see the real peer support and pinned SDK, not a fictional release.
+	cpSync("package.json", temporary);
+	return assertInstalled(directory, version);
+}
+
+function assertInstalled(directory: string, version: string) {
 	const root = join(directory, "node_modules", agent);
 	const installed = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 	if (installed.name !== agent || installed.version !== version) throw new Error("OMP version mismatch");
-	// Release tests must see the real peer support and pinned SDK, not a fictional release.
-	cpSync("package.json", temporary);
 	return root;
 }
 
@@ -151,8 +200,10 @@ async function check(manifest: Manifest, version: string, selection: Promise<Pla
 		directory = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "omp-compat-"));
 		const root = install(directory, manifest, version);
 		results.install = "passed";
+		results.report = "failed";
 		try {
 			report = installedReport(version, root);
+			results.report = "passed";
 		} finally {
 			results.typecheck = run(directory, "run", "typecheck");
 			results.tests = run(directory, "test");
@@ -184,8 +235,32 @@ export async function checkGroup(versions: unknown, runCheck: (version: string) 
 }
 
 async function main() {
-	const manifest: Manifest = JSON.parse(readFileSync("package.json", "utf8"));
+	const source = readFileSync("package.json", "utf8");
+	const manifest: Manifest = JSON.parse(source);
 	const [command, version] = process.argv.slice(2);
+	if (command === "dry-run" || command === "prepare") {
+		const sdk = manifest.devDependencies[agent];
+		const candidate = sdkCandidate(await resolve(manifest), sdk);
+		if (command === "prepare" && (!candidate || candidate !== version || !process.env.GITHUB_OUTPUT)) throw new Error("SDK selection changed or missing job output");
+		if (!candidate) return console.log("No eligible SDK upgrade");
+		const lock = prepareSdk(source, candidate);
+		console.log(`SDK ${sdk} → ${candidate}: package.json + bun.lock (${lock.length} bytes), lock pin verified; peer support unchanged. Frozen install and tests run in CI.`);
+		if (command === "prepare") {
+			if (!process.env.RUNNER_TEMP) throw new Error("Expected a CI temporary directory");
+			writeFileSync(join(process.env.RUNNER_TEMP, "bun.lock"), lock, { flag: "wx" });
+			appendFileSync(process.env.GITHUB_OUTPUT!, `digest=${Bun.SHA256.hash(lock, "hex")}\n`);
+		}
+		return;
+	}
+	if (command === "verify-sdk") {
+		if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Expected a disposable CI checkout");
+		const lock = verifiedSdkLock();
+		writeFileSync("package.json", sdkManifest(source, version));
+		writeFileSync("bun.lock", lock);
+		if (run(process.cwd(), "install", "--frozen-lockfile", "--ignore-scripts", "--registry", registry) !== "passed") throw new Error("Frozen install failed");
+		assertInstalled(process.cwd(), version);
+		return;
+	}
 	if (command === "check" || command === "group") {
 		const versions = command === "check" ? [version] : JSON.parse(process.env.OMP_VERSIONS ?? "[]");
 		let selection: Promise<Plan> | undefined;
@@ -194,13 +269,14 @@ async function main() {
 			return check(manifest, candidate, selection ??= resolve(manifest));
 		});
 	}
-	if (command !== "resolve") throw new Error("Usage: compatibility.ts resolve | check <version>");
+	if (command !== "resolve") throw new Error("Usage: compatibility.ts resolve | check <version> | dry-run");
 	try {
 		const plan = await resolve(manifest);
 		summary(planSummary(plan, manifest.devDependencies[agent]));
 		if (process.env.GITHUB_OUTPUT) {
 			const groups = groupVersions(plan.ready).map(versions => ({ first: versions[0], versions: JSON.stringify(versions) }));
-			appendFileSync(process.env.GITHUB_OUTPUT, `groups=${JSON.stringify(groups)}\n`);
+			const candidate = sdkCandidate(plan, manifest.devDependencies[agent]);
+			appendFileSync(process.env.GITHUB_OUTPUT, `groups=${JSON.stringify(groups)}\ncandidate=${candidate ?? ""}\n`);
 		}
 	} catch (error) {
 		summary("## OMP selection failed · registry, metadata or configuration error. No compatibility verdict.");

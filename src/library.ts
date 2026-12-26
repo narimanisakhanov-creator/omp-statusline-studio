@@ -1,5 +1,5 @@
 import { hint, mint, muted, pad, warm, white } from "./chrome.ts";
-import type { presetExchange } from "./exchange.ts";
+import { ExchangeError, type presetExchange } from "./exchange.ts";
 import type { Words } from "./fields.ts";
 import { exitMenu, importList, libraryMenu } from "./library-panel.ts";
 import { clip, dropLastGrapheme, dropLastWord, validName, width, type Layout, type Preset } from "./model.ts";
@@ -21,13 +21,13 @@ interface Naming {
 }
 
 type Dialog = Naming | { kind: "replace" | "delete" | "export"; preset: Preset }
-	| { kind: "menu"; index: number } | { kind: "files"; files: string[]; index: number; error?: Words }
+	| { kind: "menu"; index: number } | { kind: "files"; files: string[]; index: number; error?: ExchangeError["issue"] }
 	| { kind: "message"; title: Words; detail: string };
 
 export type LibraryEdit = { kind: "delete"; index: number }
 	| { kind: "save" | "rename" | "copy" | "import"; index: number; preset: Preset };
 
-function navigate(index: number, key: string, count: number, page: number) {
+export function navigate(index: number, key: string, count: number, page: number) {
 	switch (key) {
 		case "up": return (index + count - 1) % count;
 		case "down": return (index + 1) % count;
@@ -47,7 +47,8 @@ export class LibraryDialogs {
 
 	constructor(private readonly exchange?: Exchange) {}
 
-	get open() { return !!this.dialog || !!this.exit; }
+	get context() { return this.dialog?.kind ?? (this.exit ? "exit" : undefined); }
+	get open() { return this.context !== undefined; }
 	get naming() { return this.dialog?.kind === "name"; }
 
 	confirmExit(draft: boolean, zeros: boolean) {
@@ -112,16 +113,20 @@ export class LibraryDialogs {
 				return;
 			}
 			case "files": {
-				if (!dialog.files.length) return;
-				dialog.error = undefined;
+				if (!dialog.files.length) {
+					if (key === "enter") this.start("i", selected, index >= 0);
+					return;
+				}
 				if (key !== "enter") {
-					dialog.index = navigate(dialog.index, key, dialog.files.length, this.page);
+					const next = navigate(dialog.index, key, dialog.files.length, this.page);
+					if (next !== dialog.index) dialog.error = undefined;
+					dialog.index = next;
 					return;
 				}
 				try {
 					const original = this.exchange!.read(dialog.files[dialog.index]!);
 					this.dialog = { kind: "name", purpose: "import", text: "", original };
-				} catch { dialog.error = ["Не удалось импортировать JSON", "Cannot import this JSON"]; }
+				} catch (error) { dialog.error = error instanceof ExchangeError ? error.issue : "file"; }
 				return;
 			}
 			case "message":
@@ -189,9 +194,14 @@ export class LibraryDialogs {
 		this.page = Math.max(1, room - 2);
 		if (d.kind === "menu" || d.kind === "files") {
 			const lines = d.kind === "menu" ? libraryMenu(selected.name, personal, d.index, lang, columns, room)
-				: importList(d.files, d.index, lang, columns, room - Number(!!d.error && room > 1));
-			if (d.kind === "files" && d.error) lines.push(warm(d.error[lang]));
-			lines.push(footer(d.kind === "files" && !d.files.length ? "" : hint("↑↓  Enter", t("Выбрать", "Select"))));
+				: importList(d.files, d.index, lang, columns, room, d.error);
+			const action = d.kind === "files" && !d.files.length ? hint("Enter", t("Обновить", "Refresh"))
+				: d.kind === "files" && d.error ? hint("↑↓ Enter", t("Повторить", "Retry")) : hint("↑↓  Enter", t("Выбрать", "Select"));
+			if (d.kind === "menu") lines.push(footer(action));
+			else if (rows > 1) {
+				const compact = !d.files.length ? action : d.error ? hint("Enter", t("Повторить", "Retry")) : warm("↑↓ Enter");
+				lines.push(columns < 28 ? clip(`${compact}  ${warm("Esc")}`, columns) : footer(action));
+			}
 			return lines;
 		}
 		const lines: string[] = [];

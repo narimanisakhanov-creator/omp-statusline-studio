@@ -21,6 +21,24 @@
 
 [Editor screenshot with the Forge preset (PNG)](https://narimanisakhanov-creator.github.io/omp-statusline-studio/forge-en.png)
 
+## Studio 3.0.0: try it locally
+
+From the project directory run `omp --no-extensions -e ./index.ts`, then `/statusline en`. The installation commands below target the latest **published** release, not this working copy.
+
+- `?` or `H` opens help for the current screen and selection. Scroll with `↑↓`, return with `Esc`. Search and name fields still accept `?` as text. `G` shows the OMP version and capabilities. If the editor cannot open, run `/statusline doctor`. The report excludes paths, session content and setting values.
+- In Presets, `K` toggles a star; `*` jumps to the next favourite without loading. Save with `Enter`. Favourites follow renames, not copies or identical layouts. Deleting a preset removes its star.
+- `J` shows up to ten successful applications, newest first. Select with `↑↓`, scroll the comparison with `PgUp/PgDn`. `Space` stages the layout and zero counters; `Enter` in the main editor applies. Browsing does not write files. This is separate from session undo/redo (`Z/Y`) and immediate previous-line restore (`P` then `Space`).
+- Example: load Forge with `Space`, press `W`. Focus is the default narrow layout. `↑↓` select a built-in or personal preset, `←→` adjust the breakpoint from 40 to 240 cells. At the default 90, 89 cells shows Focus and 90 or more shows Forge. `Space` stages the pair, `S` lets you name it, `Enter` applies. `W → D` stages removal of the breakpoint. Regular segment edits affect the wide layout. To customise the narrow layout, save it separately and select it with `W`. Nested breakpoints are not copied.
+- `O` checks the visible variant at the current width. Compare dropped and clipped counts at 50, 80 and 120 cells too. Missing readings do not count as losses. `Space` stages the suggestion, `Z` undoes it in one step. Results can differ at other widths. `Esc` closes the preview without edits.
+
+### Upgrading from 2.x
+
+If legacy names collide with each other or a built-in, Studio adds suffixes such as `(2)` and `(3)` without dropping layouts. References to identical names follow the first exact match. These changes reach disk only on save.
+
+Existing v1 libraries need no conversion. Keep separate copies of `statusline-studio.json`, its `.bak` and your profile configuration before upgrading. New fields are optional. If damaged, use `/statusline recover` to confirm restoring the library from `.bak` without rewriting OMP settings. Do not edit new data with an older Studio. `X` and `I` transfer both variants in JSON v1: the wide `layout` contains `layout.adaptive` with `threshold` and a complete `narrow` layout. Stars and history stay local. For older editors, disable adaptation and export a regular copy.
+
+The profile stores the wide layout. Studio switches in-memory OMP overrides on resize, without rewriting the profile. Without Studio the wide layout remains. After an external settings change reopen the editor and check `G`.
+
 ## Install
 
 Choose a built-in preset below or [build your own JSON preset](https://narimanisakhanov-creator.github.io/omp-statusline-studio/#builder). Building a preset in your browser does not change your profile.
@@ -71,10 +89,13 @@ For example, open Studio with **Dev** active. Highlight **Forge** to preview it.
 
 ## Compare with your current line
 
-Press `B`. The top line shows your profile when Studio opened. The bottom line shows your draft. Both use the same snapshot. To compare a preset, load it with `Space` first.
+- **Profile → draft:** press `B`. The top line shows your profile when Studio opened. The bottom line shows your draft.
+- **Draft → preset:** in **Presets**, highlight a row and press `A`. Your draft stays on top, with the selected preset below. Both use the same snapshot and zero counter settings. Press `A` or `Esc` to return to the list, then `Space` if you want to load that preset.
+
+Comparing a preset leaves your edit history intact. Jumping to a fix with `E` and undoing it with `Z` are available only when comparing the profile and draft.
 
 - `←` `→` switch between the current width and 30, 50, 80, 120 or 160 cells. Wider sizes are estimates; the preview never extends beyond your terminal. Resizing does not change your profile.
-- Press `Tab` for **Widths**. Each row compares the profile and draft (`Before → After`): how many segments no longer fit and how many get clipped. Copies count separately. Missing data and transfers to the gauge don't count. The current width comes first; `~` marks estimates for wider windows. If space allows, **Draft** names one affected segment.
+- Press `Tab` for **Widths**. Each row shows how many segments no longer fit and how many get clipped in each layout. Copies count separately. Missing data and transfers to the gauge don't count. The current width comes first; `~` marks estimates for wider windows. If space allows, the last column names one affected segment in the second layout.
 - In **Widths**, select a row with `↑` `↓` and press `Enter` to inspect that width, not to apply the draft. `Tab` switches between the overview and details.
 - If a draft segment is missing for lack of space or clipped, use `-` and `+` in the detail view to select it. Press `E` to jump to that exact copy in **Segments**. You can move it or turn it off there. Press `B` to return to the same width without applying the draft.
 - After one edit, press `Z` in the reopened comparison to undo it without leaving that width. The profile stays unchanged.
@@ -96,6 +117,8 @@ You can also configure the folder, Git, clock, logo and account limits. Disabled
 Choose the separator, gauge, background and session accent in **Style**.
 
 ## Manage presets
+
+**Search.** In **Presets**, press `F` or `/` and type part of a name. Search covers built-in and personal presets and ignores case. The counter shows your position and the number of matches. Use `↑` `↓` to move, `Enter` to highlight the result in the list or `Esc` to return to your original selection. Neither changes your draft. `Ctrl+W` removes the last word and `Ctrl+U` clears the query.
 
 Press `M` in **Presets** to open **Actions**. These shortcuts also work in the list:
 
@@ -127,6 +150,7 @@ Locate each profile with `omp config path`. Copy the `.json` from `statusline-pr
 - Studio removes one `.json` extension at the end of the name or before a copy number from 2 to 99. If a space separates the final copy number from the stem, Studio keeps one space before the parentheses and removes spaces inside them: `Dev .JSON` → `Dev.json`, `Dev.json   ( 2 )` → `Dev (2).json`. It also replaces a trailing dot in the stem of a numbered copy with an underscore: `Dev. (2)` → `Dev_ (2).json`.
 - If `Dev.json` already exists, Studio saves a copy as `Dev (2).json`. If the name already ends in a copy number from 2 to 99 and the file exists, Studio continues the sequence: `Dev (2).json` → `Dev (3).json`. It skips numbers in use and replaces the number with a random code after 99. On import, Studio asks for a new name if the preset name is taken.
 - The import list sorts files by name without the final `.json` extension, with the original first and copies in numerical order: `Dev.json`, `Dev (2).json`, `Dev (10).json`.
+- If import fails, Studio tells you what to check: file access, UTF-8 and JSON syntax, format version, preset name or layout. Fix the file and press `Enter` again. If the list is empty, check the folder, filename and size, then press `Enter` to refresh it.
 - Files contain only the format version, preset name and layout. Empty files and files larger than 16 KiB do not appear in the import list. Each side supports up to 64 segments. Version 1.1 libraries need no conversion.
 
 ## Reference

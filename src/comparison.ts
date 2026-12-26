@@ -1,7 +1,7 @@
 import { isDeepStrictEqual as equal } from "node:util";
 import { hint, lavender, mint, muted, pad, warm, white } from "./chrome.ts";
 import { segmentFields, styleFields } from "./fields.ts";
-import { clip, segments, width, type Layout, type Segment } from "./model.ts";
+import { clip, layoutAt, segments, width, type Layout, type Preset, type Segment } from "./model.ts";
 import { lossSummary, widthImpact, type LossTarget, type WidthImpact } from "./preview.ts";
 import type { SessionView } from "./session.ts";
 import type { Library } from "./storage.ts";
@@ -19,7 +19,7 @@ export interface LineState {
 	zeroColor?: ZeroColor;
 }
 
-function differences(before: LineState, after: LineState, lang: 0 | 1, plain = false): string[] {
+export function differences(before: LineState, after: LineState, lang: 0 | 1, plain = false): string[] {
 	const a = before.layout, b = after.layout;
 	const lines: string[] = [];
 	const change = (label: string, from: string, to: string) => {
@@ -37,6 +37,14 @@ function differences(before: LineState, after: LineState, lang: 0 | 1, plain = f
 		for (const field of segmentFields(id)) {
 			change(`${segments[id][lang]} · ${field.label[lang]}`, field.value(a, lang), field.value(b, lang));
 		}
+	}
+	if (!equal(a.adaptive, b.adaptive)) {
+		const label = lang ? "Narrow" : "Узкая";
+		const threshold = (l: Layout) => l.adaptive ? `< ${l.adaptive.threshold}` : (lang ? "Off" : "Выкл");
+		change(label, threshold(a), threshold(b));
+		const from = a.adaptive?.narrow ?? a, to = b.adaptive?.narrow ?? b;
+		const details = differences({ layout: from, showZeros: false }, { layout: to, showZeros: false }, lang, plain);
+		if (details.length) lines.push(`${label}:`, ...details);
 	}
 	const on = (value: boolean) => value ? (lang ? "On" : "Вкл") : (lang ? "Off" : "Выкл");
 	change(lang ? "Zero counters" : "Нулевые счётчики", on(before.showZeros), on(after.showZeros));
@@ -72,7 +80,9 @@ export class Comparison {
 	private pagePending = false;
 
 	constructor(private requested?: number, private readonly canJump = true, private canUndo = false,
-		readonly previous?: LineState) {}
+		readonly previous?: LineState, readonly candidate?: Preset) {
+		if (candidate) this.canJump = this.canUndo = false;
+	}
 
 	// Keep the reading anchor, but only a displayed page can accept arrows or Space.
 	hidePage() {
@@ -166,14 +176,16 @@ export class Comparison {
 		const row = (cells: string, dropped: string, clipped: string, name: string) =>
 			pad(cells, 6) + " " + pad(dropped, col - 1) + " " + pad(clipped, col - 1) + (example ? " " + name : "");
 		if (rows >= 4) {
-			const order = lavender(t("До", "Before")) + " → " + mint(t("После", "After"));
+			const order = this.candidate
+				? lavender(t("Черновик", "Draft")) + " → " + mint((compact ? "" : t("Пресет: ", "Preset: ")) + this.candidate.name)
+				: lavender(t("До", "Before")) + " → " + mint(t("После", "After"));
 			const title = mint(t("Ширины", "Widths")) + "  " + order;
 			const mode = hint("V", source) + (n >= 40 ? "  " + hint("L", lang ? "RU" : "EN") : "");
 			const room = n - width(mode) - 1;
 			add(room >= width(order) ? pad(room >= width(title) ? title : order, room) + " " + mode : order);
 		}
 		if (rows >= 3) add(row(muted(t("Яч.", "Cols")), white(compact ? t("Нет", "Drop") : t("Не влезли", "No space")),
-			white(compact ? t("Срез", "Cut") : t("Обрезано", "Clipped")), muted(t("Черновик", "Draft"))));
+			white(compact ? t("Срез", "Cut") : t("Обрезано", "Clipped")), muted(this.candidate ? t("Пресет", "Preset") : t("Черновик", "Draft"))));
 		const estimates = rows >= 5 && this.widths.some(cells => cells > columns);
 		const page = Math.max(1, rows - lines.length - Number(estimates) - 1);
 		const selected = this.widths.indexOf(this.requested ?? columns);
@@ -186,8 +198,9 @@ export class Comparison {
 			const cells = this.widths[i]!;
 			let pair = byWidth.get(cells);
 			if (!pair) {
-				const prior = widthImpact(before, cells, view, lang);
-				pair = { before: prior, after: before === after ? prior : widthImpact(after, cells, view, lang) };
+				const left = layoutAt(before, cells), right = layoutAt(after, cells);
+				const prior = widthImpact(left, cells, view, lang);
+				pair = { before: prior, after: left === right ? prior : widthImpact(right, cells, view, lang) };
 				byWidth.set(cells, pair);
 			}
 			const { before: a, after: b } = pair;
@@ -196,8 +209,8 @@ export class Comparison {
 				counts(a.clipped, b.clipped), b.example ? white(b.example) : muted("—")));
 		}
 		if (estimates) add(muted(t("~ Расчёт для окна шире", "~ Wider than this window")));
-		if (rows > 1) add(n < 23 ? warm("↑↓  Enter  Esc") : (n >= 36 ? hint("↑↓", t("Выбор", "Width")) : warm("↑↓"))
-			+ "  " + hint("Enter", t("Детали", "Details")) + "  " + (compact ? warm("Esc") : hint("Esc", t("Назад", "Back"))));
+		if (rows > 1) add(warm("?  ") + (n < 23 ? warm("↑↓  Enter  Esc") : (n >= 36 ? hint("↑↓", t("Выбор", "Width")) : warm("↑↓"))
+			+ "  " + hint("Enter", t("Детали", "Details")) + "  " + (compact ? warm("Esc") : hint("Esc", t("Назад", "Back")))));
 		return lines;
 	}
 
@@ -212,7 +225,7 @@ export class Comparison {
 			const restore = hint("Space", lang ? "Restore" : "Вернуть");
 			const heading = lang ? "Current → Previous" : "Текущая → Предыдущая";
 			if (rows < 7 || width(heading) > n) {
-				return [" " + clip(cancel, n)];
+				return [" " + clip(cancel + warm("  ?"), n)];
 			}
 			const rewrap = this.widths[0] !== columns || this.changes?.lang !== lang;
 			if (rewrap) {
@@ -274,8 +287,10 @@ export class Comparison {
 			const page = changes.slice(this.offset * count, (this.offset + 1) * count);
 			if (!changes.length) page.push(lang ? "No display changes" : "Нет изменений");
 			const nav = this.canRestore ? restore : this.last ? hint("↑↓", `${this.offset + 1}/${this.last + 1}`) : "";
-			const actions = combined ? [nav + "  " + cancel] : [nav, cancel];
-			return [mint(heading), ...page, warm(lang ? "Edits will be lost" : "Правки пропадут"), ...actions].map(line => " " + line);
+			const help = warm("  ?");
+			const actions = combined ? [nav + "  " + cancel] : [nav, cancel + help];
+			const warning = warm(lang ? "Edits will be lost" : "Правки пропадут");
+			return [mint(heading), ...page, combined ? warning + help : warning, ...actions].map(line => " " + line);
 		}
 		if (this.widths[0] !== columns) {
 			// The overview can return to details and receive E before details redraw.
@@ -313,8 +328,10 @@ export class Comparison {
 		this.targets.length = 0;
 		this.targetView = view;
 		this.targetFacts = view.facts;
-		const draft = lossSummary(after.layout, cells, view, lang, this.canJump ? this.targets : undefined);
-		const prior = before.layout === after.layout ? draft : lossSummary(before.layout, cells, view, lang);
+		const left = layoutAt(before.layout, cells), right = layoutAt(after.layout, cells);
+		// A narrow variant has its own segment order; E edits only the wide draft.
+		const draft = lossSummary(right, cells, view, lang, this.canJump && right === after.layout ? this.targets : undefined);
+		const prior = left === right ? draft : lossSummary(left, cells, view, lang);
 		if (this.selected >= this.targets.length) this.selected = 0;
 		if (rows >= 4) lines.push(label(pad(title, n - width(size)) + size));
 		let jump = this.targetHint(n, lang);
@@ -335,7 +352,9 @@ export class Comparison {
 			jump = undefined;
 		}
 		const footerRows = jump && rows > 1 ? 2 : 1;
-		let a = measured ? [] : paint(before, cells), b = measured ? [] : paint(after, cells);
+		const compact = rows <= 4 ? this.candidate : undefined;
+		let a = measured || compact ? [] : paint(left === before.layout ? before : { ...before, layout: left }, cells);
+		let b = measured || compact ? [] : paint(right === after.layout ? after : { ...after, layout: right }, cells);
 		const available = rows - lines.length - 2 - footerRows;
 		if (a.length + b.length >= available) {
 			a = a.filter(Boolean);
@@ -356,14 +375,23 @@ export class Comparison {
 			}
 		}
 		const both = equal(prior, draft);
-		const current = t("До", "Before");
-		const target = t("После", "After");
+		const current = this.candidate ? t("Черновик", "Draft") : t("До", "Before");
+		const target = this.candidate ? t("Пресет", "Preset") : t("После", "After");
 		explain(both ? white(t("Оба", "Both")) : mint(target), draft);
 		if (!both) explain(lavender(current), prior);
 		const fits = available > a.length + b.length;
-		for (const [opening, losses, bars] of [[true, prior, a], [false, draft, b]] as const) {
-			const heading = opening ? lavender(n < 32 ? current : t("До · профиль", "Before · profile"))
-				: mint(n < 32 ? target : t("После · черновик", "After · draft"));
+		if (compact) {
+			// Share one heading so a difference always fits above the return key at 3–4 rows.
+			lines.push(label(lavender(current) + " → " + mint(compact.name)));
+			footer = warm("Esc  ↑↓  Tab");
+			if (measured && rows < 4) {
+				footer = warm("Esc  ↑↓  ") + warm(n >= width(estimate) + 9 ? estimate : t("Расчёт", "Est."));
+			}
+		} else for (const [opening, losses, bars] of [[true, prior, a], [false, draft, b]] as const) {
+			const heading = this.candidate
+				? (opening ? lavender(current) : mint(`→ ${target}: ${this.candidate.name}`))
+				: opening ? lavender(n < 32 ? current : t("До · профиль", "Before · profile"))
+					: mint(n < 32 ? target : t("После · черновик", "After · draft"));
 			const status = !losses.length ? muted(t(" · без потерь", " · no losses"))
 				: warm(` · ${t("причин", "reasons")}: ${losses.length}`);
 			lines.push(label(heading + status));
@@ -396,7 +424,7 @@ export class Comparison {
 		}
 		lines.length = Math.min(rows - footerRows, lines.length);
 		if (jump && rows > 1) lines.push(label(jump));
-		lines.push(label(footer));
+		lines.push(label(rows >= 6 ? warm("?  ") + footer : footer));
 		return lines;
 	}
 }

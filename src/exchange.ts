@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { join, resolve } from "node:path";
 import { graphemes, validName, type Layout, type Preset } from "./model.ts";
-import { assertLayout } from "./storage.ts";
+import { assertLayout, InvalidOptions } from "./storage.ts";
 
 const maxBytes = 16 * 1024;
 const maxPerSide = 64;
@@ -21,34 +21,31 @@ function filenameStem(title: string): string {
 	return base.replace(/\.+$/, "_") + ` (${suffix[1]})`;
 }
 
-// Storage also accepts OMP snapshots. A portable layout has no preset selector
-// and each section supports only its own options, even for boolean values.
-type Options = Required<Layout["segmentOptions"]>;
-const optionKeys = {
-	model: { showThinkingLevel: true, showProvider: true, display: true, maxLength: true },
-	path: { maxLength: true, abbreviate: true, truncate: true, stripWorkPrefix: true },
-	git: { showBranch: true, showStaged: true, showUnstaged: true, showUntracked: true },
-	time: { format: true, showSeconds: true },
-	pi: { showProfile: true },
-	usage: { showResetCredits: true },
-} satisfies { [K in keyof Options]: Record<keyof Options[K], true> };
+type Issue = "file" | "empty" | "oversized" | "utf8" | "json" | "format" | "version" | "name" | "layout" | "options" | "size";
 
-function check(ok: unknown): asserts ok {
-	if (!ok) throw new Error("Invalid preset exchange data or path");
+export class ExchangeError extends Error {
+	constructor(readonly issue: Issue) {
+		super(`Invalid preset exchange: ${issue}`);
+	}
+}
+
+function check(ok: unknown, issue: Issue = "file"): asserts ok {
+	if (!ok) throw new ExchangeError(issue);
+}
+
+function checkSides(layout: Layout) {
+	for (const side of [layout.leftSegments, layout.rightSegments]) {
+		check(side.length <= maxPerSide, "size");
+		check(Object.keys(side).length === side.length, "layout");
+	}
 }
 
 function checkedPreset(name: unknown, layout: unknown): Preset {
-	check(typeof name === "string" && validName(name));
-	assertLayout(layout);
-	check(!Object.hasOwn(layout, "preset"));
-	for (const side of [layout.leftSegments, layout.rightSegments]) {
-		check(side.length <= maxPerSide && Object.keys(side).length === side.length);
-	}
-	for (const [section, options] of Object.entries(layout.segmentOptions)) {
-		check(Object.hasOwn(optionKeys, section));
-		const allowed = optionKeys[section as keyof Options];
-		check(Object.keys(options).every(key => Object.hasOwn(allowed, key)));
-	}
+	check(typeof name === "string" && validName(name), "name");
+	try { assertLayout(layout); }
+	catch (error) { throw new ExchangeError(error instanceof InvalidOptions ? "options" : "layout"); }
+	checkSides(layout);
+	if (layout.adaptive) checkSides(layout.adaptive.narrow);
 	return { name, layout };
 }
 
@@ -82,7 +79,9 @@ function readJson(path: string): unknown {
 	const fd = openSync(path, process.platform === "win32" ? "r" : constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
 	try {
 		const file = fstatSync(fd);
-		check(regular(file) && file.dev === before.dev && file.ino === before.ino && file.size <= maxBytes);
+		check(regular(file) && file.dev === before.dev && file.ino === before.ino);
+		check(file.size > 0, "empty");
+		check(file.size <= maxBytes, "oversized");
 		// Bound the read itself, even if the file grows after fstat.
 		const bytes = Buffer.allocUnsafe(file.size + 1);
 		let length = 0;
@@ -92,7 +91,11 @@ function readJson(path: string): unknown {
 			length += n;
 		}
 		check(length === file.size);
-		return JSON.parse(utf8.decode(bytes.subarray(0, length)));
+		let text: string;
+		try { text = utf8.decode(bytes.subarray(0, length)); }
+		catch { throw new ExchangeError("utf8"); }
+		try { return JSON.parse(text); }
+		catch { throw new ExchangeError("json"); }
 	} finally { closeSync(fd); }
 }
 
@@ -113,10 +116,16 @@ export function presetExchange(agentDir: string) {
 				|| (a < b ? -1 : a > b ? 1 : 0));
 		},
 		read(filename: string): Preset {
-			check(safeFilename(filename) && ready());
-			const data = readJson(join(folder, filename));
-			check(data && typeof data === "object" && "version" in data && data.version === 1
-				&& "name" in data && "layout" in data && Object.keys(data).length === 3);
+			let data: unknown;
+			try {
+				check(safeFilename(filename) && ready());
+				data = readJson(join(folder, filename));
+			} catch (error) {
+				throw error instanceof ExchangeError ? error : new ExchangeError("file");
+			}
+			check(data && typeof data === "object" && "version" in data
+				&& "name" in data && "layout" in data && Object.keys(data).length === 3, "format");
+			check(data.version === 1, "version");
 			return checkedPreset(data.name, data.layout);
 		},
 		write({ name, layout }: Preset): string {

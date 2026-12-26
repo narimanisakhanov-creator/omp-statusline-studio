@@ -53,6 +53,75 @@ function personal(): Preset {
 	return { name: "My night", layout: { ...layout(), leftSegments: ["git"], rightSegments: [] } };
 }
 
+test("accepting identical adaptive and history states keeps the chosen alias, segment focus and redo", () => {
+	const current = { ...layout(), adaptive: { threshold: 80, narrow: personal().layout } };
+	const history = [{ layout: structuredClone(current), showZeros: true, zeroColor: "warning" as const }];
+	for (const tool of ["w", "j"]) {
+		const saved = ["Opening", "Alias"].map(name => ({ name, layout: structuredClone(current) }));
+		const editor = new Editor(current, saved, "en", false, { activePreset: "Opening", history, showZeros: true, zeroColor: "warning" });
+		keys(editor, end, " ", "\t", down, right, "z");
+		keys(editor, tool, " ");
+		expect(screen(editor, 100, 24)).toContain("› Directory");
+		expect(apply(editor).activePreset).toBe("Alias");
+		keys(editor, "y");
+		expect(apply(editor).layout.rightSegments).toEqual(["time", "cost", "path"]);
+		keys(editor, "z", "z");
+		clean(editor);
+	}
+});
+
+test("favorite follows a rename, not a copy; removal, undo, redo and library-only exit preserve membership", () => {
+	const editor = new Editor(layout(), [personal()], "en", false);
+	keys(editor, end, "Л", "n", ..."Work", "\r", "c", ..."Other", "\r");
+	expect(apply(editor).favorites).toEqual(["Work"]);
+	keys(editor, "*");
+	expect(screen(editor, 80, 16)).toContain("› ★ Work");
+	keys(editor, "d", " ");
+	expect(apply(editor).favorites).toEqual([]);
+	keys(editor, "z");
+	expect(apply(editor).favorites).toEqual(["Work"]);
+	keys(editor, "y", esc, down);
+	expect(apply(editor)).toMatchObject({ libraryOnly: true, favorites: [], layout: layout() });
+});
+
+test("favorite browsing wraps without loading; toggling twice restores the clean opening set", () => {
+	const favorites = [builtins[0]!.name, personal().name];
+	const editor = new Editor(layout(), [personal()], "ru", false, { favorites });
+	keys(editor, "*");
+	expect(screen(editor, 80, 16)).toContain("› ★ My night");
+	keys(editor, "*", "k");
+	expect(apply(editor)).toMatchObject({ favorites: [personal().name], layout: layout() });
+	keys(editor, "k");
+	clean(editor);
+	expect(favorites[0]).toBe(builtins[0]!.name);
+});
+
+test("the help shortcut stays visible on short screens and names keep shortcut text", () => {
+	for (const lang of ["ru", "en"] as const) {
+		const editor = new Editor(layout(), [], lang, false);
+		for (const stroke of ["", "\t", "e", esc, "\t", "b"]) {
+			if (stroke) keys(editor, stroke);
+			for (const [columns, rows] of [[20, 6], [45, 10], [120, 30]] as const) expect(screen(editor, columns, rows)).toContain("?");
+		}
+		const name = "HРGПJОKЛ*OЩWЦ?";
+		keys(editor, esc, "s", ...name, "\r");
+		expect(apply(editor).presets[0]?.name).toBe(name);
+	}
+});
+
+test("adaptive previews and comparisons switch only below the threshold", () => {
+	const narrow: Layout = { ...layout(), leftSegments: ["model"], rightSegments: [] };
+	const draft = { ...personal().layout, adaptive: { threshold: 80, narrow } };
+	const editor = new Editor(draft, [], "en", false);
+	for (const stroke of ["", "b"]) {
+		if (stroke) keys(editor, stroke);
+		for (const columns of [79, 80]) {
+			const lines = editor.render(columns, 30);
+			for (const bar of preview(columns === 79 ? narrow : draft, columns, demo)) expect(lines).toContain(bar);
+		}
+	}
+});
+
 test("a legacy custom line opens on its matching personal preset, separate from the cursor", () => {
 	const dev = { name: "Dev", layout: layout() };
 	const editor = new Editor(layout(), [personal(), dev], "ru", true);
@@ -1157,10 +1226,83 @@ test("a selected layout crosses profiles only on explicit export and import, wit
 		clean(editor);
 		writeFileSync(join(dir, "statusline-presets", file), "{broken");
 		keys(editor, "i", "\r");
-		expect(screen(editor, 50, 12)).toContain("Cannot import");
+		expect(screen(editor, 50, 12)).toMatch(/JSON/i);
+		const compact = screen(editor, 24, 3);
+		expect(compact).toContain(file);
+		expect(compact).toContain("JSON");
+		expect(compact).toContain("Enter");
 		keys(editor, esc);
 		clean(editor);
 	} finally { rmSync(dir, { recursive: true }); }
+});
+
+test("finding a personal preset moves only the cursor; subsequent rename targets the original library index", () => {
+	const saved = [personal(), { name: "Day shift", layout: layout() }, { name: "Night shift", layout: baseLayout() }];
+	const editor = new Editor(baseLayout(), saved, "en", true);
+	keys(editor, "f", ..."SHIFT");
+	const results = screen(editor, 52, 10);
+	expect(results).toContain("1/2");
+	expect(results).toContain("Day shift");
+	expect(results).not.toContain("My night");
+	keys(editor, down, "\r");
+	expect(screen(editor, 60, 16)).toContain("› Night shift");
+	clean(editor);
+	keys(editor, "n", ..."Late", "\r");
+	const result = apply(editor);
+	expect(result.presets.map(p => p.name)).toEqual(["My night", "Day shift", "Late"]);
+	expect(result.layout).toEqual(baseLayout());
+	keys(editor, "z");
+	clean(editor);
+});
+
+test("search owns shortcuts, handles empty results and restores the cursor on Escape", () => {
+	const editor = new Editor(layout(), [personal()], "ru", true);
+	keys(editor, end, "а", ..."vzp ad", "\r", " ", down, "\t");
+	expect(screen(editor, 40, 7)).toContain("Нет совпадений");
+	keys(editor, "\x15", ..."forGE", esc);
+	expect(screen(editor, 70, 18)).toContain("› My night");
+	keys(editor, "/", ..."FOR", "\r");
+	expect(screen(editor, 70, 18)).toContain("› Forge");
+	clean(editor);
+	keys(editor, " ");
+	expect(apply(editor).activePreset).toBe("Forge");
+});
+
+test("search handles 100 presets, Cyrillic paste, word and grapheme deletion, and small screens", () => {
+	const saved = Array.from({ length: 100 }, (_, i) => ({ name: `Смена ${i}`, layout: layout() }));
+	const editor = new Editor(baseLayout(), saved, "en", true);
+	keys(editor, "F", "\x1b[200~смЕНА 9e\u0301\x1b[201~", "\x7f");
+	for (const [cols, rows] of [[24, 4], [40, 9], [120, 25]] as const) {
+		const view = screen(editor, cols, rows);
+		expect(view).toContain("1/11");
+		expect(view).toContain("› Смена 9");
+	}
+	keys(editor, "\x17", end);
+	expect(screen(editor, 44, 9)).toContain("100/100");
+	keys(editor, "\x1b[5~");
+	expect(screen(editor, 44, 9)).not.toContain("100/100");
+	keys(editor, end, "\r");
+	expect(screen(editor, 54, 15)).toContain("› Смена 99");
+	keys(editor, " ");
+	expect(apply(editor).activePreset).toBe("Смена 99");
+});
+
+test("an oversized Kitty text event cannot confirm the previous match until the query is edited", () => {
+	const editor = new Editor(layout(), [], "en", false);
+	keys(editor, "f", ..."Forge", `\x1b[0;1;${"97:".repeat(32)}98u`, "\r");
+	expect(screen(editor, 48, 9)).toContain("printable");
+	keys(editor, "\x15", ..."Relay", "\r");
+	expect(screen(editor, 60, 20)).toContain("› Relay");
+	clean(editor);
+});
+
+test("unsafe paste cannot leak terminal sequences or confirm a stale search match", () => {
+	const editor = new Editor(layout(), [], "en", false);
+	keys(editor, down, "/", ..."Forge", "\x1b[200~\x1b]0;title\x07\x1b[201~", "\r");
+	expect(screen(editor, 48, 9)).not.toContain("title");
+	keys(editor, esc);
+	expect(screen(editor, 60, 20)).toContain("› Focus");
+	clean(editor);
 });
 
 test("the reason a long name cannot be accepted stays visible on short screens", () => {

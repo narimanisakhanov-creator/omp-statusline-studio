@@ -1,4 +1,5 @@
 import * as auth from "@oh-my-pi/pi-catalog/compat/auth";
+import { sanitizeStatusText } from "@oh-my-pi/pi-coding-agent/modes/view-model/chrome/shared";
 import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
 import type { LookPiece, SegLook } from "@oh-my-pi/pi-coding-agent/ui/status/look";
 import { shortenPath } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
@@ -19,6 +20,12 @@ function clean(text: string): string {
 	return sanitizeText(text).replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, "");
 }
 
+// OMP bundles modes/* but not ui/status/segments. Keep the look-only adapter
+// aligned with segmentView in SDK contract tests; never emit clickable links.
+function statusText(text: string): string {
+	return sanitizeStatusText(text.replace(/[\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ""));
+}
+
 function modelPieces(row: Layout, f: StatusFacts, s: string): LookPiece[] {
 	const opts = row.segmentOptions.model;
 	const id = f.model?.id || "no-model";
@@ -29,7 +36,7 @@ function modelPieces(row: Layout, f: StatusFacts, s: string): LookPiece[] {
 		const prefix = opts.display === "id" || opts.display === "full" ? provider : providerDisplayName?.(provider) ?? provider;
 		label = `${prefix}/${label}`;
 	}
-	label = clean(label).replace(/ +/g, " ").trim();
+	label = statusText(label);
 	if (opts?.maxLength !== undefined) label = truncate(label, opts.maxLength);
 	const effort = f.model?.thinking && opts?.showThinkingLevel !== false;
 	const level = f.thinkingLevel ?? "off";
@@ -57,7 +64,7 @@ function modelPieces(row: Layout, f: StatusFacts, s: string): LookPiece[] {
 	return pieces;
 }
 
-function directory(f: StatusFacts, opts: Layout["segmentOptions"]["path"] = {}): SegLook {
+function directory(f: StatusFacts, title: string | undefined, opts: Layout["segmentOptions"]["path"] = {}): SegLook {
 	let text = f.cwd, icon = "folder";
 	const strip = opts.stripWorkPrefix !== false;
 	if (strip && f.worktree) {
@@ -86,7 +93,7 @@ function directory(f: StatusFacts, opts: Layout["segmentOptions"]["path"] = {}):
 	const s = "statusLinePath";
 	const pieces: LookPiece[] = [{ icon, s }, { t: cut(clean(text), opts.maxLength ?? 40), s }];
 	if (f.activeRepoRoot && icon !== "worktree") pieces.push({ t: ` ↳ ${clean(f.activeRepoRoot)}`, s });
-	return { pieces, truncate: opts.truncate ?? "start" };
+	return { pieces, title, truncate: opts.truncate ?? "start" };
 }
 
 function gitPieces(f: StatusFacts, opts: Layout["segmentOptions"]["git"] = {}): LookPiece[] {
@@ -130,14 +137,14 @@ function pair(icon: string, t: string, s?: string): LookPiece[] {
 	return [{ icon, s }, { t, s }];
 }
 
-function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, view: SessionView, accent: string | undefined): LookPiece[] {
+function pieces(id: Exclude<Segment, "path" | "subagents" | "session_name">, row: Layout, view: SessionView, accent: string | undefined): LookPiece[] {
 	const f = view.facts;
 	const { usage: u, context: c } = f;
 	const opts = row.segmentOptions;
 	const stat = (n: number, icon: string, s: string) => n ? pair(icon, formatNumber(n), s) : [];
 	switch (id) {
 		case "pi": return [{ brand: f.turnStartedAt ?? null, s: f.turnStartedAt === undefined ? "dim" : accent ?? "accent",
-			profile: opts.pi?.showProfile !== false && f.profile ? clean(f.profile) : undefined }];
+			profile: opts.pi?.showProfile !== false && f.profile ? statusText(f.profile) || undefined : undefined }];
 		case "model": return modelPieces(row, f, accent ?? "statusLineModel");
 		case "vim": return f.vim ? vimPieces(f.vim) : [];
 		case "mode": {
@@ -213,10 +220,6 @@ function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, view: S
 			return pair("time", `${twelve ? h % 12 || 12 : h}${clock}${twelve ? h >= 12 ? "pm" : "am" : ""}`);
 		}
 		case "session": return pair("session", clean(f.sessionId ?? "").slice(0, 13) || "new");
-		case "session_name": {
-			const t = f.sessionName && clean(f.sessionName).replace(/ +/g, " ").trim();
-			return t ? [{ t, s: accent ?? "accent" }] : [];
-		}
 		case "hostname": return f.hostname ? pair("host", clean(f.hostname), accent) : [];
 		case "tree": {
 			const position = f.treePosition ?? view.readTreePosition?.();
@@ -225,7 +228,11 @@ function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, view: S
 			const label = [branch && `${branch.index}/${branch.count}`, ahead > 0 && `${ahead} ahead`].filter(Boolean).join(" · ");
 			return label ? [...pair("tree", label, "accent"), { t: " " }, { t: "/tree", s: "dim" }] : [];
 		}
-		case "status": return f.hooks.length ? [{ statuses: f.hooks, s: accent ?? "accent" }] : [];
+		case "status": {
+			if (!f.hooks.length) return [];
+			const statuses = f.hooks.map(statusText).filter(Boolean);
+			return statuses.length ? [{ statuses, s: accent ?? "accent" }] : [];
+		}
 		case "usage": {
 			const window = f.quota?.fiveHour;
 			if (!window) return [];
@@ -269,10 +276,23 @@ export function emptySegmentReason(id: Segment, row: Layout, f: StatusFacts): "g
 	return "missing";
 }
 
+// The accent seed is read by each segment. Already normalized names need no further processing.
+function sessionLabel(text: string): string {
+	return /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]|^\s|\s$|  /u.test(text) ? statusText(text) : text;
+}
+
 export function segmentLook(id: Segment, row: Layout, view: SessionView): SegLook | undefined {
 	if (id === "subagents") return; // OMP promotes this to a single right-hand badge.
-	if (id === "path") return directory(view.facts, row.segmentOptions.path);
-	const title = row.sessionAccent ? view.facts.sessionName : undefined;
-	const parts = pieces(id, row, view, title ? "sessionAccent" : undefined);
+	const { sessionName, pinned } = view.facts;
+	const name = (row.sessionAccent || id === "session_name") && sessionName ? sessionLabel(sessionName) : undefined;
+	const title = row.sessionAccent ? name || undefined : undefined;
+	if (id === "path") return directory(view.facts, title, row.segmentOptions.path);
+	const accent = title ? "sessionAccent" : undefined;
+	if (id === "session_name") {
+		if (!name) return;
+		const label = { t: name, s: accent ?? "accent" };
+		return { title, pieces: pinned ? [{ icon: "pin", s: "accent", bare: true }, label] : [label] };
+	}
+	const parts = pieces(id, row, view, accent);
 	return parts.length ? { pieces: parts, title } : undefined;
 }

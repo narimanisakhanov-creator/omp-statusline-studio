@@ -31,6 +31,12 @@ test("the catalog pins the packed plugin to the checked commit and both download
 		const files = await new Bun.Archive(archive).files();
 		expect(await files.get("package/package.json")?.json()).toMatchObject({ name, version, omp: { extensions: ["./index.ts"] } });
 		expect(await files.get("package/index.ts")?.text()).toBe(await Bun.file(join(import.meta.dir, "../index.ts")).text());
+		const root = join(import.meta.dir, "..");
+		for (const path of new Bun.Glob("{src,assets}/**/*").scanSync({ cwd: root, onlyFiles: true })) {
+			const packed = files.get(`package/${path.replaceAll("\\", "/")}`);
+			expect(packed, path).toBeDefined();
+			expect(Buffer.compare(await packed!.bytes(), await Bun.file(join(root, path)).bytes()), path).toBe(0);
+		}
 		expect([...files.keys()].some(path => /^package\/(?:scripts|test|node_modules|\.github)\//.test(path))).toBe(false);
 		expect(readFileSync(join(dir, "SHA256SUMS"), "utf8").trimEnd().split("\n").sort()).toEqual([
 			`${createHash("sha256").update(catalog).digest("hex")}  marketplace.json`,

@@ -1,6 +1,6 @@
 {
   "name": "omp-statusline-studio",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "description": "Visual status line editor for Oh My Pi with session previews, per-segment controls, undo and portable presets in English and Russian.",
   "type": "module",
   "private": true,
@@ -13,10 +13,17 @@
   "homepage": "https://narimanisakhanov-creator.github.io/omp-statusline-studio/",
   "keywords": ["oh-my-pi", "omp", "omp-extension", "statusline", "terminal", "tui"],
   "files": ["index.ts", "src", "README.en.md", "assets"],
-  "scripts": { "test": "bun test", "typecheck": "bun check --no-script" },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script",
+    "smoke": "bun scripts/pty-smoke.ts",
+    "check": "bun run typecheck && bun test && bun run smoke",
+    "benchmark": "bun scripts/benchmark.ts"
+  },
   "devDependencies": {
     "@oh-my-pi/pi-coding-agent": "19.6.1",
-    "@types/bun": "1.4.4"
+    "@types/bun": "1.4.4",
+    "@xterm/headless": "6.0.0"
   },
   "omp": { "extensions": ["./index.ts"] }
 }

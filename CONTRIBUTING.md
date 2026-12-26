@@ -16,9 +16,12 @@
 
 ```sh
 bun install --ignore-scripts --frozen-lockfile
-bun run typecheck
-bun test
+bun run check
 ```
+
+`check` проверяет типы, тесты и настоящий OMP через PTY на закреплённом SDK. `bun scripts/pty-smoke.ts --installed --screens` запускает установленный OMP в отдельных временных профилях RU/EN и оставляет текстовые кадры. `bun run benchmark` измеряет открытие с первым кадром, смену выбора и перерисовку в деморежиме, 110×28 ячеек, 0 и 100 личных пресетов. Медиана 7 серий по 50 действий после 2 прогревочных серий, мкс на действие; без запуска OMP и чтения файлов.
+
+`bun --no-install scripts/compatibility.ts dry-run` готовит точное обновление SDK и lockfile во временной папке. Только плановая проверка основной ветки после успешной матрицы и проверки замороженного lockfile может предложить черновик PR. Повтор, конфликт ветки или сбой блокируют предложение. Никакого автослияния и выпуска.
 
 Для проверки в терминале запусти локальную копию в отдельном профиле:
 
@@ -52,6 +55,10 @@ omp --profile studio-dev --no-extensions -e ./index.ts
 
 <details>
 <summary>English · Contributing</summary>
+
+`bun run check` runs type checking, tests and a real isolated RU/EN OMP PTY smoke with the pinned SDK. `bun scripts/pty-smoke.ts --installed --screens` uses the installed CLI and saves text frames. `bun run benchmark` measures first render, selection and redraw in demo mode at 110×28 with 0 and 100 personal presets (median of seven 50-operation batches after two warm-ups, µs/op, no CLI startup or disk I/O).
+
+`bun --no-install scripts/compatibility.ts dry-run` prepares the exact SDK pin and lockfile in a temporary directory. Only a scheduled default-branch run passing compatibility and frozen-lock checks can open a draft PR. Duplicate proposals, branch conflicts and failures block creation. No automatic merge or release.
 
 [Ask a question or share a layout](https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions). To [request a feature](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=feature.yml), describe the task and give an example for a narrow terminal.
 

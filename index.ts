@@ -1,4 +1,6 @@
-import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { createAdaptiveRuntime, supportsAdaptive } from "./src/adaptive-runtime.ts";
+import { diagnostics } from "./src/diagnostics.ts";
 import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
@@ -60,8 +62,14 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang): Profile {
 			await scope.flush();
 		} catch (error) {
 			// Flush failed: withdraw our still-pending changes before OMP retries them.
-			for (const handle of changes) if (matches(handle)) set(handle, before);
-			await scope.flush();
+			try {
+				for (const handle of changes) if (matches(handle)) set(handle, before);
+				await scope.flush();
+				if (!equal(snapshot(), before)) return false;
+			} catch {
+				// An uncertain rollback must retain the original snapshot, even on first use.
+				return false;
+			}
 			throw error;
 		}
 		// OMP can skip stale keys. A successful flush supplies no ownership information for rollback.
@@ -69,6 +77,13 @@ function settingsAdapter(api: ExtensionAPI, lang: Lang): Profile {
 	}
 
 	return { snapshot, write };
+}
+
+// A profile edited outside Studio must never inherit an unrelated narrow layout.
+function profileLayout(snapshot: Snapshot, spec: Library["adaptive"]) {
+	const layout = initialDraft(snapshot);
+	if (spec && equal(layout, spec.wide)) layout.adaptive = { threshold: spec.threshold, narrow: spec.narrow };
+	return layout;
 }
 
 type SaveAction = Exclude<Action, { type: "cancel" }>;
@@ -93,6 +108,8 @@ async function persist(action: SaveAction, host: Profile, before: Snapshot, file
 	if (action.type === "apply") {
 		target = action.libraryOnly ? before : applyDraft(before, action.layout);
 		next = { ...library, version: 1, original: library?.original ?? before, lang: action.lang, presets: action.presets };
+		if (action.favorites?.length) next.favorites = action.favorites;
+		else delete next.favorites;
 		if (action.activePreset) next.activePreset = action.activePreset;
 		else delete next.activePreset;
 		if (action.detached) next.detached = true;
@@ -105,47 +122,60 @@ async function persist(action: SaveAction, host: Profile, before: Snapshot, file
 		delete next.activePreset;
 	}
 	const writeProfile = !equal(target, before);
+	let applied: Library | undefined;
 	if (action.type !== "apply" || !action.libraryOnly) {
 		const zeros = action.type === "apply" ? action : action.type === "previous" ? library?.previous : undefined;
 		if (zeros?.showZeros) next.showZeros = true;
 		else delete next.showZeros;
 		if (zeros?.zeroColor) next.zeroColor = zeros.zeroColor;
 		else delete next.zeroColor;
-		if (writeProfile || !!next.showZeros !== !!library?.showZeros || next.zeroColor !== library?.zeroColor) {
+		const prior = profileLayout(before, library?.adaptive);
+		const layout = action.type === "apply" ? action.layout : profileLayout(target, action.type === "previous" ? library?.previous?.adaptive : undefined);
+		const { adaptive, ...wide } = layout;
+		if (adaptive) next.adaptive = { ...adaptive, wide };
+		else delete next.adaptive;
+		if (writeProfile || !equal(prior.adaptive, adaptive) || !!next.showZeros !== !!library?.showZeros || next.zeroColor !== library?.zeroColor) {
 			next.previous = { snapshot: before, showZeros: !!library?.showZeros };
+			if (prior.adaptive) next.previous.adaptive = library!.adaptive;
 			if (library?.zeroColor) next.previous.zeroColor = library.zeroColor;
+			const line = { layout, showZeros: !!next.showZeros, ...(next.zeroColor && { zeroColor: next.zeroColor }) };
+			applied = { ...next, history: [line, ...(library?.history ?? []).slice(0, 9)] };
 		}
 	}
 	let verified: boolean | undefined;
 	try {
-		await saveLibrary(file, library, next, writeProfile ? async () => { verified = await host.write(target, before); } : undefined);
+		await saveLibrary(file, library, writeProfile ? next : applied ?? next,
+			writeProfile ? async () => { verified = await host.write(target, before); } : undefined,
+			() => verified ? applied : undefined);
 	} catch (error) {
 		if (verified === undefined) throw error;
 		// The host already flushed. Never offer to replay a possibly committed write.
 		const result = verified ? (ru ? "Строка применена" : "Status line applied")
 			: (ru ? "Возможно частичное применение" : "Status line may be partially applied");
-		return { error: `${result}. ${error instanceof Error ? error.message : String(error)}` };
+		return { error: `${result}. ${ru ? "Проверь историю и библиотеку перед повтором." : "Check history and library before retrying."}` };
 	}
 	return { ru, restoring, target, next, writeProfile, verified };
 }
 
 export default function statuslineStudio(api: ExtensionAPI) {
 	const libraryName = "statusline-studio.json";
-	function zeroOptions() {
-		const file = join(api.pi.settings.getAgentDir(), libraryName);
+	const updateZeros = createZeroWidget(api, undefined);
+	function load(ctx: ExtensionContext) {
 		try {
-			const library = readLibrary(file);
-			if (!library?.showZeros) return;
-			const current = settingsAdapter(api, library.lang).snapshot();
-			return { layout: initialDraft(current), lang: library.lang, zeroColor: library.zeroColor };
-		} catch (error) {
-			// A damaged file or a project override must not prevent starting OMP.
-			api.logger.warn("Statusline Studio: zero counters unavailable", { error: String(error) });
+			const library = readLibrary(join(api.pi.settings.getAgentDir(), libraryName));
+			if (library?.adaptive || library?.showZeros) {
+				const layout = profileLayout(settingsAdapter(api, library.lang).snapshot(), library.adaptive);
+				updateZeros(ctx, library.showZeros ? { layout, lang: library.lang, zeroColor: library.zeroColor } : undefined);
+				return layout.adaptive ? library.adaptive : undefined;
+			}
+		} catch {
+			api.logger.warn("Statusline Studio: check profile settings and library with /statusline doctor");
 		}
+		updateZeros(ctx, undefined);
 	}
-	const updateZeros = createZeroWidget(api, zeroOptions);
+	const updateAdaptive = createAdaptiveRuntime(api, load, ctx => updateZeros(ctx, undefined));
 	api.registerCommand("statusline", {
-		description: "Statusline Studio · Edit layouts and presets / Настроить строку состояния [ru|en|recover]",
+		description: "Statusline Studio · Edit layouts and presets / Настроить строку состояния [ru|en|doctor|recover]",
 		async handler(args, ctx) {
 			if (!ctx.hasUI) throw new Error("/statusline requires interactive OMP");
 			const agentDir = api.pi.settings.getAgentDir();
@@ -153,11 +183,24 @@ export default function statuslineStudio(api: ExtensionAPI) {
 			const switched = () => api.pi.settings.getAgentDir() !== agentDir;
 			const conflict = "Profile changed · Профиль изменился";
 			const requested = args.trim().toLowerCase();
-			if (requested !== "" && requested !== "ru" && requested !== "en" && requested !== "recover") {
-				ctx.ui.notify("/statusline [ru|en|recover]", "warning");
+			if (requested !== "" && requested !== "ru" && requested !== "en" && requested !== "recover" && requested !== "doctor") {
+				ctx.ui.notify("/statusline [ru|en|doctor|recover]", "warning");
 				return;
 			}
 			try {
+				updateAdaptive(ctx, undefined);
+				if (requested === "doctor") {
+					let data: Library | undefined;
+					let issue = "";
+					try {
+						data = readLibrary(file);
+						if (!data && existsSync(file + ".bak")) issue = "Missing library / Нет библиотеки · /statusline recover";
+					} catch { issue = "Library unreadable / Ошибка библиотеки · /statusline recover"; }
+					const info = diagnostics(api, data);
+					const lang = data?.lang === "ru" || (!data && Intl.DateTimeFormat().resolvedOptions().locale.startsWith("ru")) ? 0 : 1;
+					ctx.ui.notify([...info.map(pair => pair[lang]), issue].filter(Boolean).join("\n"), issue ? "warning" : "info");
+					return;
+				}
 				if (requested === "recover") {
 					const recovery = prepareRecovery(file);
 					const ru = recovery.library.lang === "ru";
@@ -167,7 +210,6 @@ export default function statuslineStudio(api: ExtensionAPI) {
 						: `Recover library from .bak (${count} presets)? The OMP status line will not change.`)) return;
 					if (switched()) throw new Error(conflict);
 					recovery.restore();
-					updateZeros(ctx, zeroOptions());
 					ctx.ui.notify(ru ? "Библиотека восстановлена" : "Preset library recovered", "info");
 					return;
 				}
@@ -197,11 +239,12 @@ export default function statuslineStudio(api: ExtensionAPI) {
 						return snapshot;
 					};
 					const previous = library?.previous;
-					const editor = new Editor(initialDraft(before), library?.presets ?? [], lang, !!library, {
+					const editor = new Editor(profileLayout(before, library?.adaptive), library?.presets ?? [], lang, !!library, {
+						history: library?.history, favorites: library?.favorites, diagnostics: diagnostics(api, library),
 						nativePreset: before.values.preset, savedLang: library?.lang ?? lang, activePreset: library?.activePreset, detached: library?.detached,
 						showZeros: library?.showZeros, zeroColor: library?.zeroColor, session: refresh(), refresh,
 						exchange: presetExchange(agentDir),
-					}, previous && { layout: initialDraft(previous.snapshot), showZeros: previous.showZeros, zeroColor: previous.zeroColor });
+					}, previous && { layout: profileLayout(previous.snapshot, previous.adaptive), showZeros: previous.showZeros, zeroColor: previous.zeroColor });
 					let width = 0, height = 0;
 					return {
 						render(columns: number) {
@@ -218,6 +261,10 @@ export default function statuslineStudio(api: ExtensionAPI) {
 							if (result.type === "cancel") return done(undefined);
 							const size = ui.size();
 							if (result.type === "previous" && (width !== size.columns || height !== size.rows)) return ui.requestRender();
+							if (((result.type === "apply" && !result.libraryOnly && result.layout.adaptive) || (result.type === "previous" && previous?.adaptive)) && !supportsAdaptive(api)) {
+								editor.saveFailed(result.lang === "ru" ? "Нет поддержки адаптивности. W → D отключает её." : "Width switching unavailable. W → D disables it.");
+								return ui.requestRender();
+							}
 							saving = true;
 							void persist(result, host, before, file, library).then(done, error => {
 								if (closed) return;
@@ -230,31 +277,30 @@ export default function statuslineStudio(api: ExtensionAPI) {
 					};
 				}, { overlay: true, fullscreen: true });
 				if (!saved) return;
-				if (switched()) {
-					updateZeros(ctx, zeroOptions());
-					throw new Error(conflict);
-				}
-				if ("error" in saved) {
-					updateZeros(ctx, zeroOptions());
-					throw new Error(saved.error);
-				}
-				const { ru, restoring, target, next, writeProfile, verified } = saved;
+				if (switched()) throw new Error(conflict);
+				if ("error" in saved) throw new Error(saved.error);
+				const { ru, restoring, next, writeProfile, verified } = saved;
 				if (verified === false) {
-					updateZeros(ctx, zeroOptions());
 					ctx.ui.notify(ru ? "Конфликт настроек. Библиотека сохранена, строка могла примениться частично. Открой /statusline заново."
 						: "Settings conflict. Library saved; status line may be partially applied. Reopen /statusline.", "warning");
 					return;
 				}
-				updateZeros(ctx, next.showZeros ? { layout: initialDraft(target), lang: next.lang, zeroColor: next.zeroColor } : undefined);
 				if (restoring === "previous") ctx.ui.notify(ru ? "Предыдущая строка восстановлена" : "Previous status line restored", "info");
 				else if (restoring) ctx.ui.notify(ru ? "Исходная строка восстановлена" : "Original status line restored", "info");
-				else if (!writeProfile) ctx.ui.notify(ru ? "Библиотека сохранена · профиль без изменений" : "Library saved · profile unchanged", "info");
+				else if (!equal(next.adaptive, library?.adaptive)) {
+					const limit = next.adaptive?.threshold;
+					ctx.ui.notify(limit ? (ru ? `Узкая строка ниже ${limit} ячеек` : `Narrow layout below ${limit} cells`)
+						: (ru ? "Адаптивность отключена" : "Adaptive layout disabled"), "info");
+				} else if (!writeProfile) ctx.ui.notify(ru ? "Библиотека сохранена · профиль без изменений" : "Library saved · profile unchanged", "info");
 				else {
 					const name = next.activePreset ?? (ru ? "своя раскладка" : "custom layout");
 					ctx.ui.notify(ru ? `Строка профиля: ${name}` : `Profile status line: ${name}`, "info");
 				}
 			} catch (error) {
-				ctx.ui.notify(`Statusline Studio: ${error instanceof Error ? error.message : String(error)}`, "error");
+				ctx.ui.notify(requested === "doctor" ? "Diagnostics unavailable / Диагностика недоступна · README"
+					: `Statusline Studio: ${error instanceof Error ? error.message : String(error)}`, "error");
+			} finally {
+				updateAdaptive(ctx, load(ctx));
 			}
 		},
 	});

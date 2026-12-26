@@ -158,10 +158,10 @@ const hints = {
 	missing: ["Нет данных в снимке · V Демо", "No data in snapshot · V Demo"],
 	empty: ["Нет данных для показа", "No data to display"],
 } as const;
-type Reason = keyof typeof hints;
+export type Reason = keyof typeof hints;
 
 // Keep the identity of each enabled slot. Fit each independent bar once, not once per copy.
-function losses(layout: Layout, columns: number, view: SessionView, selected?: number) {
+export function losses(layout: Layout, columns: number, view: SessionView, selected?: number) {
 	const { facts, shape, theme } = view;
 	const { width, box, split } = frame(shape, columns);
 	const band = shape === "band";

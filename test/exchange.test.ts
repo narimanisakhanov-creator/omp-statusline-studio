@@ -3,6 +3,7 @@ import { linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, st
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { presetExchange } from "../src/exchange.ts";
+import { LibraryDialogs } from "../src/library.ts";
 import { baseLayout } from "../src/model.ts";
 import { builtins } from "../src/presets.ts";
 
@@ -524,6 +525,91 @@ test("only a bounded v1 preset with section-specific options can be imported", (
 		expect(() => files.write({ name: "Desk", layout: wrong })).toThrow();
 		expect(() => files.write({ name: "Desk", layout: { ...layout, leftSegments: Array(65).fill("git") } })).toThrow();
 		expect(readdirSync(folder)).toEqual(["input.json"]);
+	});
+});
+
+function picker(agentDir: string) {
+	const dialog = new LibraryDialogs(presetExchange(agentDir));
+	const selected = builtins[0];
+	dialog.start("i", selected, false);
+	return {
+		press: (key: string) => dialog.answer(key, undefined, [], selected, selected.layout),
+		view(lang: 0 | 1, columns = 32, rows = 4) {
+			const lines = dialog.render(selected, false, lang, columns, rows);
+			expect(lines.length).toBeLessThanOrEqual(rows);
+			for (const line of lines) expect(Bun.stringWidth(line)).toBeLessThanOrEqual(columns);
+			const text = lines.join("\n").replace(/\x1b\[[\d;]*m/g, "");
+			expect(text).not.toMatch(/PRIVATE|\x1b|\u202e|ENOENT|SyntaxError/);
+			return text;
+		},
+	};
+}
+
+test("the picker explains rejected data in both languages without quoting it, then rereads the repaired selection", () => {
+	profile((agentDir, folder) => {
+		mkdirSync(folder);
+		const file = join(folder, "B.json");
+		const layout = baseLayout();
+		const json = (patch: object) => JSON.stringify({ version: 1, name: "PRIVATE", layout, ...patch });
+		writeFileSync(join(folder, "A.json"), json({ name: "Other" }));
+		writeFileSync(file, "{broken");
+		const { press, view } = picker(agentDir);
+		press("down");
+		for (const [data, ru, en] of [
+			["{PRIVATE\x1b[2J", /Исправьте JSON/, /Fix the JSON/],
+			[Buffer.from([0xff]), /Сохраните в UTF-8/, /Save as UTF-8/],
+			[json({ extra: true }), /формат/, /format/],
+			[json({ version: 2 }), /версия/, /version/],
+			[json({ name: "PRIVATE\u202e" }), /Имя.*1–32/, /Name.*1–32/],
+			[json({ layout: { ...layout, preset: "custom" } }), /раскладк/, /layout/],
+			[json({ layout: { ...layout, segmentOptions: { git: { PRIVATE: true } } } }), /секци/, /section/],
+			[json({ layout: { ...layout, segmentOptions: { time: { format: "PRIVATE" } } } }), /секци/, /section/],
+			[json({ layout: { ...layout, leftSegments: Array(65).fill("git") } }), /64.*сторон/, /64.*side/],
+			[json({ layout: { ...layout, rightSegments: Array(65).fill("git") } }), /64.*сторон/, /64.*side/],
+		] as const) {
+			writeFileSync(file, data);
+			expect(press("enter")).toBeUndefined();
+			expect(view(0)).toMatch(ru);
+			expect(view(1)).toMatch(en);
+			for (const lang of [0, 1] as const) {
+				expect(view(lang, 22, 3)).toMatch(/^› B\.json +2\/2\n[^\n]+\nEnter .*Esc$/);
+			}
+		}
+		for (const [data, ru, en] of [
+			["", /Пустой файл.*1 Б/, /Empty file.*1 B/],
+			[" ".repeat(16 * 1024 + 1), /> 16 КиБ/, /> 16 KiB/],
+		] as const) {
+			writeFileSync(file, data);
+			expect(press("enter")).toBeUndefined();
+			expect(view(0, 22, 3)).toMatch(ru);
+			expect(view(1, 22, 3)).toMatch(en);
+		}
+		rmSync(file);
+		press("enter");
+		expect(view(0)).toContain("Файл недоступен");
+		expect(view(1)).toContain("File unavailable");
+		press("up");
+		expect(view(1)).not.toContain("unavailable");
+		press("down");
+		writeFileSync(file, json({ name: "Fixed" }));
+		press("enter");
+		expect(press("enter")).toEqual({ kind: "import", index: 0, preset: { name: "Fixed", layout } });
+	});
+});
+
+test("an empty picker explains eligibility without disclosing skipped files and refreshes on Enter", () => {
+	profile((agentDir, folder) => {
+		mkdirSync(folder);
+		const file = join(folder, "PRIVATE.json");
+		writeFileSync(file, "");
+		const { view, press } = picker(agentDir);
+		expect(view(0)).toContain("16 КиБ");
+		expect(view(1)).toContain("16 KiB");
+		expect(view(0, 22, 3)).toContain("statusline-presets/");
+		expect(view(1, 50, 7)).toContain("omp config path");
+		presetExchange(agentDir).write({ name: "Added", layout: baseLayout() });
+		press("enter");
+		expect(view(1)).toContain("Added.json");
 	});
 });
 

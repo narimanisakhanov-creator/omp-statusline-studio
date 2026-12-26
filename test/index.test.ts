@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
@@ -68,8 +68,94 @@ function profile(dir: string) {
 			async finish(...expected: string[]) { await done; expect(errors).toEqual(expected); },
 		};
 	}
-	return { file, settings, open, snapshot };
+	return { file, settings, open, snapshot, handler };
 }
+
+test("ten successful applications survive reopening; history never writes on browse, undo, or failed flush", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "studio-journal-"));
+	try {
+		const { open, file, snapshot, settings } = profile(dir);
+		for (let i = 0; i < 12; i++) {
+			const editor = open();
+			editor.keys("\x1b[Z", "\x1b[C", "\r");
+			await editor.finish();
+		}
+		const before = readFileSync(file), native = snapshot();
+		const history = readLibrary(file)!.history!;
+		expect(history).toHaveLength(10);
+		expect(history[0]!.layout.separator).not.toBe(history[1]!.layout.separator);
+		for (const exit of [[esc], [" ", "z"]]) {
+			const e = open(); e.keys("j", "\x1b[B");
+			expect(e.screen()).toContain("From history");
+			e.keys(...exit, esc);
+			await e.finish();
+			expect(readFileSync(file)).toEqual(before);
+			expect(snapshot()).toEqual(native);
+		}
+		const rejected = open();
+		const flush = settings.flush.bind(settings);
+		settings.flush = async () => { settings.flush = flush; throw Error("flush rejected"); };
+		rejected.keys("p"); rejected.screen();
+		await rejected.rejectedRestore();
+		expect(readFileSync(file)).toEqual(before);
+		rejected.keys(esc, esc); await rejected.finish();
+		const restore = open(); restore.keys("о", "\x1b[B", " ");
+		expect(readFileSync(file)).toEqual(before);
+		restore.keys("\r"); await restore.finish();
+		expect(readLibrary(file)!.history).toEqual([history[1], ...history.slice(0, 9)]);
+	} finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test("adaptive metadata and favourites persist independently of global settings and swap with P", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "studio-responsive-"));
+	try {
+		const { open, file, snapshot } = profile(dir);
+		const native = snapshot();
+		const first = open(); first.keys("k", "w", "\x1b[C", " ", "\r"); await first.finish();
+		expect(snapshot()).toEqual(native);
+		const applied = readLibrary(file)!;
+		expect(applied.favorites).toEqual(["Orbit"]);
+		expect(applied.adaptive?.threshold).toBe(91);
+		const next = open(); next.keys("w"); expect(next.screen()).toContain("91 →");
+		next.keys("d", "\r"); await next.finish();
+		expect(readLibrary(file)?.adaptive).toBeUndefined();
+		const previous = open(); previous.keys("p"); previous.screen(); previous.keys(" "); await previous.finish();
+		expect(readLibrary(file)?.adaptive).toEqual(applied.adaptive);
+		expect(snapshot()).toEqual(native);
+	} finally { rmSync(dir, { recursive:true, force:true }); }
+});
+
+test("failed flush and failed rollback retain first recovery snapshot without adding applied history", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "studio-uncertain-"));
+	try {
+		const { open, file, settings } = profile(dir);
+		settings.flush = async () => { throw Error("write uncertain"); };
+		const editor = open(); editor.keys("\t", " ", "\r");
+		await editor.finish(expect.stringMatching(/partially applied/));
+		expect(readLibrary(file)?.original.values.preset).toBe("minimal");
+		expect(readLibrary(file + ".bak")?.original.values.preset).toBe("minimal");
+		expect(readLibrary(file)?.history).toBeUndefined();
+	} finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test("doctor works with blocking overrides and does not print private profile values or paths", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "studio-private-"));
+	try {
+		const { handler, settings, file } = profile(dir);
+		lookup("statusLine.separator")!.override(settings, "slash");
+		const messages: string[] = [];
+		await handler("doctor", {hasUI:true, mode:"test", ui:{notify:(text:string)=>messages.push(text)}});
+		const report = messages.join("\n");
+		expect(report).toMatch(/OMP \d+\.\d+\.\d+/);
+		expect(report).toContain("separator");
+		expect(report).not.toContain("slash");
+		expect(report).not.toContain(dir);
+		writeFileSync(file + ".bak", "{}");
+		await handler("doctor", {hasUI:true, mode:"test", ui:{notify:(text:string)=>messages.push(text)}});
+		expect(messages.at(-1)).toContain("/statusline recover");
+		expect(readLibrary(file)).toBeUndefined();
+	} finally { rmSync(dir, { recursive:true, force:true }); }
+});
 
 test("previous profile line follows the active directory on reopen and rejects a switch before Space", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "studio-switch-"));

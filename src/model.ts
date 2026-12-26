@@ -38,6 +38,7 @@ export const separators = ["block", "pipe", "slash", "powerline", "powerline-thi
 export const gauges = ["embedded", "percentage", "annotated", "off"] as const;
 
 export interface Layout {
+	adaptive?: { threshold: number; narrow: Layout };
 	leftSegments: Segment[];
 	rightSegments: Segment[];
 	separator: typeof separators[number];
@@ -57,6 +58,10 @@ export interface Layout {
 }
 
 export interface Preset { name: string; layout: Layout }
+
+export function layoutAt(layout: Layout, columns: number): Layout {
+	return layout.adaptive && columns < layout.adaptive.threshold ? layout.adaptive.narrow : layout;
+}
 
 export function baseLayout(): Layout {
 	return {
