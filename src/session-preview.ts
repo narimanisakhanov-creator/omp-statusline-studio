@@ -1,13 +1,18 @@
+import * as auth from "@oh-my-pi/pi-catalog/compat/auth";
 import type { StatusFacts } from "@oh-my-pi/pi-coding-agent/ui/status/facts";
 import type { LookPiece, SegLook } from "@oh-my-pi/pi-coding-agent/ui/status/look";
 import { shortenPath } from "@oh-my-pi/pi-coding-agent/utils/render-utils";
 import { truncate, truncateStart } from "@oh-my-pi/pi-tui/text/width";
-import type { SymbolSet } from "@oh-my-pi/pi-tui/theme/contract";
 import { formatDuration, formatNumber, sanitizeText } from "@oh-my-pi/pi-utils";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { costLabel } from "./billing.ts";
 import type { Layout, Segment } from "./model.ts";
+import type { SessionView } from "./session.ts";
+
+// The catalog module exists on 19.6.x, but those hosts export no display-name helper and show IDs.
+const providerDisplayName = "providerDisplayName" in auth && typeof auth.providerDisplayName === "function"
+	? auth.providerDisplayName : undefined;
 
 // Sanitize before styling; in particular never allow an OSC hyperlink from a title, path or branch.
 function clean(text: string): string {
@@ -19,7 +24,11 @@ function modelPieces(row: Layout, f: StatusFacts, s: string): LookPiece[] {
 	const id = f.model?.id || "no-model";
 	const name = (f.model?.name || id).replace(/^Claude /, "");
 	let label = opts?.display === "id" ? id : opts?.display === "full" && name !== id ? `${id} (${name})` : name;
-	if (opts?.showProvider && f.model?.provider) label = `${f.model.provider}/${label}`;
+	if (opts?.showProvider && f.model?.provider) {
+		const provider = f.model.provider;
+		const prefix = opts.display === "id" || opts.display === "full" ? provider : providerDisplayName?.(provider) ?? provider;
+		label = `${prefix}/${label}`;
+	}
 	label = clean(label).replace(/ +/g, " ").trim();
 	if (opts?.maxLength !== undefined) label = truncate(label, opts.maxLength);
 	const effort = f.model?.thinking && opts?.showThinkingLevel !== false;
@@ -121,7 +130,8 @@ function pair(icon: string, t: string, s?: string): LookPiece[] {
 	return [{ icon, s }, { t, s }];
 }
 
-function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, f: StatusFacts, symbols: SymbolSet, accent: string | undefined): LookPiece[] {
+function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, view: SessionView, accent: string | undefined): LookPiece[] {
+	const f = view.facts;
 	const { usage: u, context: c } = f;
 	const opts = row.segmentOptions;
 	const stat = (n: number, icon: string, s: string) => n ? pair(icon, formatNumber(n), s) : [];
@@ -173,7 +183,7 @@ function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, f: Stat
 			return [{ icon: warm ? "cacheWarm" : "cacheCold", s: warm ? "dim" : "warning", space: "none" }];
 		}
 		case "cost": {
-			const text = costLabel(f, symbols);
+			const text = costLabel(f, view.theme.symbols);
 			return text ? [{ t: text, s: "statusLineCost" }] : [];
 		}
 		case "context_pct": {
@@ -209,8 +219,9 @@ function pieces(id: Exclude<Segment, "path" | "subagents">, row: Layout, f: Stat
 		}
 		case "hostname": return f.hostname ? pair("host", clean(f.hostname), accent) : [];
 		case "tree": {
-			if (!f.treePosition) return [];
-			const { branch, ahead } = f.treePosition;
+			const position = f.treePosition ?? view.readTreePosition?.();
+			if (!position) return [];
+			const { branch, ahead } = position;
 			const label = [branch && `${branch.index}/${branch.count}`, ahead > 0 && `${ahead} ahead`].filter(Boolean).join(" · ");
 			return label ? [...pair("tree", label, "accent"), { t: " " }, { t: "/tree", s: "dim" }] : [];
 		}
@@ -258,10 +269,10 @@ export function emptySegmentReason(id: Segment, row: Layout, f: StatusFacts): "g
 	return "missing";
 }
 
-export function segmentLook(id: Segment, row: Layout, f: StatusFacts, symbols: SymbolSet): SegLook | undefined {
+export function segmentLook(id: Segment, row: Layout, view: SessionView): SegLook | undefined {
 	if (id === "subagents") return; // OMP promotes this to a single right-hand badge.
-	if (id === "path") return directory(f, row.segmentOptions.path);
-	const title = row.sessionAccent ? f.sessionName : undefined;
-	const parts = pieces(id, row, f, symbols, title ? "sessionAccent" : undefined);
+	if (id === "path") return directory(view.facts, row.segmentOptions.path);
+	const title = row.sessionAccent ? view.facts.sessionName : undefined;
+	const parts = pieces(id, row, view, title ? "sessionAccent" : undefined);
 	return parts.length ? { pieces: parts, title } : undefined;
 }

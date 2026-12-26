@@ -26,6 +26,7 @@ export interface SessionView {
 	shape: string;
 	theme: Theme;
 	facts: StatusFacts;
+	readTreePosition?: () => StatusFacts["treePosition"];
 }
 
 // OMP passes the manager itself, but the extension contract exposes only a subset.
@@ -96,10 +97,24 @@ export function readings(api: ExtensionAPI, ctx: ExtensionContext, includeRate: 
 	return { input, output, total, cacheRead, cacheWrite, agents, jobs, rate, agentCache, compactions, usage, live };
 }
 
+// Keep this outside facts: checkout spreads them, and neither a spread nor JSON should walk the tree.
+function treeReader(manager: Manager, sessionId: string): SessionView["readTreePosition"] {
+	if (!manager.getTreePosition) return;
+	const leaf = manager.getLeafId();
+	let position: StatusFacts["treePosition"] | null = null; // undefined is a cached tip without forks.
+	return () => {
+		if (position === null) {
+			position = manager.getSessionId() === sessionId && manager.getLeafId() === leaf ? manager.getTreePosition?.() : undefined;
+		}
+		return position;
+	};
+}
+
 export function sessionView(api: ExtensionAPI, ctx: ExtensionContext): SessionView {
 	const now = Date.now();
 	const { model, ui } = ctx;
 	const manager: Manager = ctx.sessionManager;
+	const sessionId = manager.getSessionId();
 	const modes = ctx.sessionModes?.getState();
 	const data = readings(api, ctx, true, now);
 	const live = data.live && isAgentViewSession(data.live) ? data.live : undefined;
@@ -121,9 +136,10 @@ export function sessionView(api: ExtensionAPI, ctx: ExtensionContext): SessionVi
 	const status = (["error", "quota_exhausted", "running", "idle"] as const).find(s => advisors?.some(a => a.status === s));
 	return {
 		shape: String(read("composer.shape") ?? "band"), theme: ui.theme,
+		readTreePosition: treeReader(manager, sessionId),
 		facts: {
 			now, cwd: ctx.cwd, home: homedir(), hostname: hostname().split(".")[0], profile: getActiveProfile(),
-			sessionId: manager.getSessionId(), sessionName: manager.getSessionName(), treePosition: manager.getTreePosition?.(),
+			sessionId, sessionName: manager.getSessionName(),
 			model: model && { id: model.id, name: model.name, provider: model.provider, thinking: model.thinking !== undefined },
 			thinkingLevel: live?.state.thinkingLevel ?? api.getThinkingLevel(), autoThinking: live?.isAutoThinking,
 			slowModeLabel: live?.getAnthropicSlowModeLabel(),

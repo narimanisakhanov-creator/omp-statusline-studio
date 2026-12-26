@@ -113,6 +113,32 @@ test("model options, auto effort, clock, Vim selection and real titles follow th
 	}
 });
 
+test("only name and default display use the host's provider label, before clipping", () => {
+	const row = layout("model");
+	const data = { ...view, facts: { ...idle, model: { ...idle.model!, provider: "openai" } } };
+	for (const display of [undefined, "name", "id", "full"] as const) {
+		row.segmentOptions.model = { display, showProvider: true };
+		compare(row, data, 96);
+		row.segmentOptions.model.maxLength = 9;
+		compare(row, data, 96);
+	}
+	row.segmentOptions.model = { display: "name", showProvider: false };
+	compare(row, data, 96);
+});
+
+test("unknown provider IDs stay literal and cannot style or split the model label", () => {
+	const row = layout("model");
+	const provider = "\x1b[31mcustom\x1b[0m\u202e\u2028\x07";
+	const data = { ...view, facts: { ...idle, model: { ...idle.model!, provider } } };
+	for (const display of ["name", "id", "full"] as const) {
+		row.segmentOptions.model = { display, showProvider: true };
+		const line = preview(row, 96, data)[0]!;
+		expect(Bun.stripANSI(line)).toContain(display === "name" ? "custom/Opus Claude 4" : "custom/opus-v2");
+		expect(line).not.toContain("\x1b[31m");
+		expect(line.replace(/\x1b\[[\d;:]*m/g, "")).not.toMatch(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u);
+	}
+});
+
 test("unavailable readings never borrow sample data; cache hits use only the current assistant window", () => {
 	const row = layout("cache_hit", "mode", "pr", "usage", "cost", "time_spent", "status", "collab", "stream", "cache", "git");
 	expect(preview(row, 120, view)).toEqual([]);

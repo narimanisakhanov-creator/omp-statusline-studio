@@ -34,7 +34,7 @@ ${ru.trim()}
 
 **Совместимость.** Заявленные версии OMP: ${compatible}. Нужен Git.
 - CI: SDK ${sdk} — проверка типов и тесты на Windows, Linux и macOS.
-- OMP 19.7.1 на Windows: проверены только импорт и применение пресета в терминале.
+- Новые SDK проверяются отдельно после 72 часов выдержки. Эти проверки не заменяют запуск в терминале.
 
 **Установка последней версии**
 
@@ -64,7 +64,7 @@ ${en.trim()}
 
 **Compatibility.** Declared OMP versions: ${compatible}. Git required.
 - CI: SDK ${sdk} — type checking and tests on Windows, Linux and macOS.
-- OMP 19.7.1 on Windows: only import and apply were checked in the terminal.
+- New SDKs are checked separately after a 72-hour cooldown. These checks do not replace a terminal run.
 
 **Install the latest version**
 

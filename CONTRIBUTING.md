@@ -32,7 +32,13 @@ omp --profile studio-dev --no-extensions -e ./index.ts
 
 ## Совместимость и выпуск
 
-**OMP compatibility** запускается вручную и ежедневно в 04:17 UTC. На Windows, Linux и macOS проверяется временная копия с новой стабильной версией SDK после 72 часов выдержки. Если подходящей новой версии нет, используется закреплённая. Проверка не обновляет зависимости в репозитории и не заменяет запуск плагина в настоящем OMP.
+**OMP compatibility** запускается вручную и ежедневно в 04:17 UTC. Проверяем все стабильные версии npm после `checkedThrough` в `scripts/compatibility.ts` до `latest` включительно. Для новых пакетов действует выдержка 72 часа. Снятые с поддержки (`deprecated`) и предварительные версии пропускаем. По расписанию также проверяем последнюю версию, прошедшую выдержку. Не путай ожидание выдержки и ошибку установки с ошибкой Studio.
+
+`checkedThrough` не зависит от `peerDependencies`. Повышай отметку вручную только после успешных проверок всех промежуточных версий на Windows, Linux и macOS. До этого они останутся в плане, даже если ежедневный запуск пропущен. При большом числе версий план делится максимум на 32 группы для каждой ОС.
+
+В сводке запуска проверь изменения строки состояния и результаты по версиям и ОС. Для локальной проверки списка запусти `bun --no-install scripts/compatibility.ts resolve`. Для проверки одной доступной версии, например 19.7.1, — `bun --no-install scripts/compatibility.ts check 19.7.1`. Проверки выполняются во временной копии. Закреплённый SDK остаётся нижней базой CI, а не указателем на последнюю поддерживаемую версию.
+
+Перед добавлением точной версии в `peerDependencies` проверь настройки и рендер в терминале. Новые поля показывай только при наличии соответствующего API в хосте. Не включай в диапазон непроверенные версии. Обновляй `bun.lock` и обе инструкции вместе с манифестом. Успешная проверка не публикует релиз.
 
 **Release** запускается вручную из `main`. Укажи `version` из `package.json` без `v`. По умолчанию после тестов на трёх ОС будет только архив Actions: `marketplace.json`, пакет `.tgz` и `SHA256SUMS`. Для предпросмотра заголовка и описания заполни все четыре поля: `benefit_ru` и `benefit_en` — польза одной строкой до 90 знаков, `notes_ru` и `notes_en` — что изменилось для пользователя. Проверь `title.txt` и `notes.md` в архиве. Они не входят в загрузки релиза.
 
@@ -52,6 +58,10 @@ omp --profile studio-dev --no-extensions -e ./index.ts
 [Report a bug](https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml) with the OMP and Studio versions, OS, terminal size, keystrokes and expected versus actual results. Keep profiles, backups, credentials and conversations private. Check the entire screenshot for paths, Git branches and session names even in Demo mode (`V`). For vulnerabilities, use the [security policy](SECURITY.md).
 
 Branch from `main` in your fork. Use Bun 1.4.4 and OMP with the commands above. The SDK is pinned to 19.6.1 for type checking. Check that `Esc` discards a preview and that `Space` then `Enter` applies the selected preset. Reopen Studio to verify **Active**. Test UI changes in both languages and a narrow window.
+
+**OMP compatibility** runs daily at 04:17 UTC and on demand. It checks every stable, non-deprecated npm release above `checkedThrough` in `scripts/compatibility.ts` through `latest` after a 72-hour cooldown. Scheduled runs also check the newest eligible SDK. Up to 32 groups run per OS. Advance `checkedThrough` manually, independently of the declared peers, only after every intervening version passes on Windows, Linux and macOS. Missed runs do not drop candidates.
+
+Review status-line changes and per-version OS results in the run summary. A pending release or install error is not a failed Studio test. Use `bun --no-install scripts/compatibility.ts resolve` to list candidates and `bun --no-install scripts/compatibility.ts check 19.7.1` to check a single eligible SDK in a disposable copy. Check the terminal before updating exact peers, the lockfile and both guides. Gate new features on host capabilities. No automatic release is published.
 
 Run **Release** manually from `main` with the exact `version` from `package.json` (no `v`). By default this only builds an Actions artifact after tests on all three platforms. Supply `benefit_ru` and `benefit_en` (one line each, up to 90 characters) plus `notes_ru` and `notes_en` (what changed for users) to preview `title.txt` and `notes.md`. They are not release downloads. After approval, repeat with the reviewed full `main` SHA in `expected_sha` and `publish: true`. Only enable `resume_tag` for a previous run’s exact tag on that commit, with no release or draft. No existing release, asset or tag is replaced.
 

@@ -9,7 +9,7 @@
   <p>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Последний релиз"></a>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml/badge.svg?branch=main" alt="Тесты в main"></a>
-    <a href="https://github.com/can1357/oh-my-pi/tree/v19.7.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1%20%7C%2019.7.1-5162a5" alt="OMP 19.6.0, 19.6.1 и 19.7.1"></a>
+    <a href="https://github.com/can1357/oh-my-pi/tree/v19.8.14"><img src="https://img.shields.io/badge/OMP-19.8.14-5162a5" alt="OMP 19.8.14"></a>
   </p>
   <p>
     <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">Сайт</a> &ensp;
@@ -27,7 +27,7 @@
 
 Выбери готовый пресет по инструкции ниже или [собери свой JSON в браузере](https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html#builder). Конструктор не меняет профиль.
 
-Поддерживаются OMP 19.6.0 и 19.6.1. В терминале OMP 19.7.1 на Windows также проверены импорт и применение пресета. В CI закреплён SDK 19.6.1.
+Поддерживаются OMP 19.6.0, 19.6.1, 19.7.1, 19.8.0–19.8.4 и 19.8.6–19.8.14. Версии 19.8.5 нет в npm. Для новых версий смотри [отчёты совместимости](https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/compatibility.yml). Проверка SDK не заменяет проверку в терминале.
 
 Понадобятся Oh My Pi (OMP) и Git. **В терминале** добавь каталог плагина и установи Studio:
 
@@ -159,9 +159,13 @@ OMP называет пользовательскую раскладку `custom
 
 Если имя модели обрезано, открой **Состав → Модель**, нажми `E` и проверь **Ширину модели** и **Имя модели**.
 
+При включённом **Провайдере** режим **Название** использует имя из каталога OMP, если оно доступно. В OMP 19.6.x и в режимах **ID** и **Полное** остаётся идентификатор провайдера. Позиция в дереве диалога считывается при первом показе сегмента в снимке. Для обновления нажми `F5`.
+
+Снимок показывает состояние `/loop`, но не обратный отсчёт и не режим ввода команды: OMP не передаёт эти данные расширению. Живую строку после применения рисует сам OMP.
+
 Включи **Стиль → Нулевые счётчики**, чтобы видеть нули под полем ввода. **Цвет нулей** из темы OMP действует на весь профиль и не экспортируется с пресетом.
 
-OMP 19.6.x не поддерживает произвольные цвета отдельных сегментов. Смена папки и размера окна не меняет профиль.
+В поддерживаемых версиях OMP нельзя назначать произвольные цвета отдельным сегментам. Смена папки и размера окна не меняет профиль.
 
 </details>
 

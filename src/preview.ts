@@ -68,7 +68,7 @@ function badge(icon: "agents" | "job", count: number): SegLook {
 export function previewSegment(id: Segment, layout: Layout, columns: number, view: SessionView): string | undefined {
 	const { facts, theme } = view;
 	const agents = facts === demo.facts ? 2 : facts.subagents;
-	const term = id === "subagents" && agents ? badge("agents", agents) : segmentLook(id, layout, facts, theme.symbols);
+	const term = id === "subagents" && agents ? badge("agents", agents) : segmentLook(id, layout, view);
 	if (!term) return;
 	return createRoot(dispose => {
 		try {
@@ -81,12 +81,12 @@ export function previewSegment(id: Segment, layout: Layout, columns: number, vie
 // omp.exe exposes the registered terminal painters, not ui/status/status-line.tsx.
 // Keep the bridge typed against that SDK and leave clipping, caps, theme and gauge to the host.
 function nodes(layout: Layout, view: SessionView, slots?: UiNode<"seg">[]) {
-	const { facts, theme } = view;
+	const { facts } = view;
 	let position = 0;
 	const collect = (ids: Segment[]) => {
 		const visible: { id: Segment; look: SegLook; position: number }[] = [];
 		for (const id of ids) {
-			const look = segmentLook(id, layout, facts, theme.symbols);
+			const look = segmentLook(id, layout, view);
 			if (look) visible.push({ id, look, position });
 			position++;
 		}

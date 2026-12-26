@@ -1,11 +1,11 @@
 {
   "name": "omp-statusline-studio",
-  "version": "2.2.29",
+  "version": "2.3.0",
   "description": "Visual status line editor for Oh My Pi with session previews, per-segment controls, undo and portable presets in English and Russian.",
   "type": "module",
   "private": true,
   "packageManager": "bun@1.4.4",
-  "peerDependencies": { "@oh-my-pi/pi-coding-agent": "19.6.0 || 19.6.1 || 19.7.1" },
+  "peerDependencies": { "@oh-my-pi/pi-coding-agent": "19.6.0 || 19.6.1 || 19.7.1 || 19.8.0 || 19.8.1 || 19.8.2 || 19.8.3 || 19.8.4 || 19.8.6 || 19.8.7 || 19.8.8 || 19.8.9 || 19.8.10 || 19.8.11 || 19.8.12 || 19.8.13 || 19.8.14" },
   "peerDependenciesMeta": { "@oh-my-pi/pi-coding-agent": { "optional": true } },
   "license": "MIT",
   "author": "narimanisakhanov-creator",

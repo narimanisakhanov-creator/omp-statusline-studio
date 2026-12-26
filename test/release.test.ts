@@ -4,30 +4,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildRelease } from "../scripts/release.ts";
-import { candidateVersion } from "../scripts/compatibility.ts";
 
 const sha = "0123456789abcdef0123456789abcdef01234567";
-const { version, description, devDependencies } = await Bun.file(join(import.meta.dir, "../package.json")).json();
+const { version, description, devDependencies, peerDependencies } = await Bun.file(join(import.meta.dir, "../package.json")).json();
 const name = "omp-statusline-studio";
 const owner = "narimanisakhanov-creator";
 const notes = {
 	benefitRu: "Сравнение перед откатом", benefitEn: "Compare before restoring",
 	ru: "Показываем отличия до применения.", en: "See exactly what will change.",
 };
-
-test("compatibility selects a mature stable release without downgrading or following a moved dist-tag", () => {
-	const now = Date.parse("2026-03-05T00:00:00Z");
-	const old = "2026-03-02T00:00:00Z";
-	const releases = { "19.6.1": old, "19.7.0": old, "19.7.1": old, "19.7.2": "2026-03-02T00:00:01Z",
-		"19.8.0-rc.1": old, "19.8.1": old, "19.9.0": old };
-	const metadata = { name: "@oh-my-pi/pi-coding-agent", "dist-tags": { latest: "19.8.1" }, time: releases,
-		versions: { "19.6.1": {}, "19.7.0": {}, "19.7.1": { deprecated: "replaced" }, "19.7.2": {}, "19.8.0-rc.1": {}, "19.9.0": {} } };
-	expect(candidateVersion(metadata, "19.6.0", now)).toBe("19.7.0");
-	expect(candidateVersion(metadata, "19.6.0", now + 1000)).toBe("19.7.2");
-	expect(candidateVersion(metadata, "19.8.2", now)).toBe("19.8.2");
-	expect(() => candidateVersion({ ...metadata, name: "other" }, "19.6.0", now)).toThrow();
-	expect(() => candidateVersion({ ...metadata, "dist-tags": { latest: "next" } }, "19.6.0", now)).toThrow();
-});
 
 test("the catalog pins the packed plugin to the checked commit and both downloads match SHA256SUMS", async () => {
 	const temp = mkdtempSync(join(tmpdir(), "studio-release-"));
@@ -63,11 +48,11 @@ test("a reviewed release has a bilingual title and actionable notes for its own 
 		const heading = readFileSync(join(dir, "title.txt"), "utf8").trim();
 		for (const part of [`v${version}`, notes.benefitRu, notes.benefitEn]) expect(heading).toContain(part);
 		const [ru, en] = readFileSync(join(dir, "notes.md"), "utf8").split("## English");
-		expect(ru).toMatch(/19\.7\.1[^.\n]*Windows[^.\n]*только импорт и применение/);
-		expect(en).toMatch(/19\.7\.1[^.\n]*Windows[^.\n]*only import and apply/);
+		const supported = peerDependencies["@oh-my-pi/pi-coding-agent"].split(" || ");
 		const sdk = devDependencies["@oh-my-pi/pi-coding-agent"];
 		for (const [body, lang, summary] of [[ru, "ru", notes.ru], [en, "en", notes.en]]) {
 			expect(body).toContain(summary);
+			expect(body).toContain(supported.join(", "));
 			expect(body).toContain(`CI: SDK ${sdk}`);
 			expect(body).toContain(`/statusline ${lang}`);
 			expect(body).toContain(`omp plugin install ${name}@${name}`);

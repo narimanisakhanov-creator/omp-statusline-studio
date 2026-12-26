@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/releases/latest"><img src="https://img.shields.io/github/v/release/narimanisakhanov-creator/omp-statusline-studio?label=release&amp;color=168574" alt="Latest release"></a>
     <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests on main"></a>
-    <a href="https://github.com/can1357/oh-my-pi/tree/v19.7.1"><img src="https://img.shields.io/badge/OMP-19.6.0%20%7C%2019.6.1%20%7C%2019.7.1-5162a5" alt="OMP 19.6.0, 19.6.1 and 19.7.1"></a>
+    <a href="https://github.com/can1357/oh-my-pi/tree/v19.8.14"><img src="https://img.shields.io/badge/OMP-19.8.14-5162a5" alt="OMP 19.8.14"></a>
   </p>
   <p>
     <a href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">Website</a> &ensp;
@@ -25,7 +25,7 @@
 
 Choose a built-in preset below or [build your own JSON preset](https://narimanisakhanov-creator.github.io/omp-statusline-studio/#builder). Building a preset in your browser does not change your profile.
 
-OMP 19.6.0 and 19.6.1 are supported. On Windows, importing and applying a preset was also checked in the OMP 19.7.1 terminal. CI uses SDK 19.6.1.
+Supported OMP versions: 19.6.0, 19.6.1, 19.7.1, 19.8.0–19.8.4 and 19.8.6–19.8.14. Version 19.8.5 is absent from npm. See [compatibility reports](https://github.com/narimanisakhanov-creator/omp-statusline-studio/actions/workflows/compatibility.yml) for newer releases. SDK checks do not replace a terminal run.
 
 You'll need Oh My Pi (OMP) and Git. **In your terminal**, add the plugin marketplace and install Studio:
 
@@ -157,9 +157,13 @@ Select a hidden segment in **Segments** to see why: limited space, missing data,
 
 For truncated names, open **Segments → Model**, press `E` and check **Model width** and **Model display**.
 
+With **Provider** enabled, **Name** uses the display name from OMP’s catalog when available. OMP 19.6.x and the **ID** and **Full** modes keep the provider ID. Studio reads the conversation tree position the first time that segment appears in a snapshot. Press `F5` to refresh it.
+
+The snapshot shows `/loop` status, but not its countdown or the command input mode: OMP doesn’t expose those details to extensions. OMP itself renders the live status line after you apply the layout.
+
 **Style → Zero counters** adds a row below the prompt. **Zero colour** sets its theme colour for the entire profile. Preset exports omit it.
 
-OMP 19.6.x doesn't support custom colours per segment. Resizing the terminal or changing folders leaves your profile intact.
+Supported OMP versions don’t offer custom colours per segment. Resizing the terminal or changing folders leaves your profile intact.
 
 </details>
 
