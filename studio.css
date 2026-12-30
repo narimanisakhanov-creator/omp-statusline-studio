@@ -98,6 +98,9 @@ video { aspect-ratio: 8 / 5; object-fit: contain; background: #0c0c0c }
 #builder > p { max-width: 80ch }
 #builder-fallback { margin-top: 16px }
 #layout-builder { margin-top: 24px; font-size: .94rem }
+.preset-source { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); align-items: center; gap: 8px 16px; margin-bottom: 16px }
+#base-preset:disabled { opacity: 1; cursor: default }
+#preset-description { overflow-wrap: anywhere }
 #segment-map, .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
 #segment-map { padding: 16px 20px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius) }
 .lane:first-child { padding-inline-end: 20px; border-inline-end: 1px solid var(--line) }
@@ -110,7 +113,7 @@ video { aspect-ratio: 8 / 5; object-fit: contain; background: #0c0c0c }
 [data-segment][aria-pressed=true] { border-color: var(--mint); color: var(--mint); background: var(--tint); box-shadow: inset 0 -3px var(--mint) }
 .tools { margin-block: 20px; gap: 16px var(--space) }
 #selection, label { display: block; color: var(--dim) }
-#selection, [for=segment] { margin-bottom: 8px }
+#selection, [for=segment], [for=base-preset] { margin-bottom: 8px }
 .edit { gap: 8px; flex-wrap: wrap }
 .add { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px }
 input, select { display: block; width: 100%; min-width: 0; font-size: 1rem; color: var(--ink); min-height: 46px; padding-block: 8px }
@@ -178,6 +181,7 @@ footer a { color: var(--ink) }
   .commands, video { margin-block: 16px }
   .strip { font-size: .875rem; gap: 0 8px }
   pre code { font-size: .875rem }
+  .preset-source { grid-template-columns: minmax(0, 1fr) }
   #segment-map { grid-template-columns: minmax(0, 1fr); padding: 12px }
   .lane:first-child { border-inline-end: 0; border-bottom: 1px solid var(--line); padding: 0 0 16px }
   .lane:last-child { padding: 12px 0 0 }

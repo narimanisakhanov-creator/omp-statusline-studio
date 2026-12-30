@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Statusline Studio | Редактор строки состояния Oh My Pi (OMP)</title>
-  <meta name="description" content="Настрой строку состояния Oh My Pi в терминале. Выбери один из шести пресетов или собери свою раскладку на сайте и импортируй её в Studio из JSON.">
+  <meta name="description" content="Настрой строку состояния Oh My Pi в терминале. Выбери готовый пресет или собери свою раскладку на сайте и импортируй её в Studio из JSON.">
   <meta name="theme-color" content="#090c0e">
   <link rel="canonical" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
   <link rel="alternate" hreflang="en" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
@@ -12,7 +12,7 @@
   <link rel="alternate" hreflang="x-default" href="https://narimanisakhanov-creator.github.io/omp-statusline-studio/">
   <meta property="og:site_name" content="Statusline Studio">
   <meta property="og:title" content="Statusline Studio | Редактор строки состояния Oh My Pi (OMP)">
-  <meta property="og:description" content="Выбери один из шести пресетов в OMP или собери свою раскладку на сайте и импортируй её в Studio.">
+  <meta property="og:description" content="Выбери готовый пресет в OMP или собери свою раскладку на сайте и импортируй её в Studio.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/ru.html">
   <meta property="og:locale" content="ru_RU">
@@ -24,11 +24,12 @@
   <meta property="og:image:alt" content="Statusline Studio. Строка состояния для Oh My Pi">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Statusline Studio | Редактор строки состояния Oh My Pi (OMP)">
-  <meta name="twitter:description" content="Выбери один из шести пресетов в OMP или собери свою раскладку на сайте и импортируй её в Studio.">
+  <meta name="twitter:description" content="Выбери готовый пресет в OMP или собери свою раскладку на сайте и импортируй её в Studio.">
   <meta name="twitter:image" content="https://narimanisakhanov-creator.github.io/omp-statusline-studio/share.jpg">
   <meta name="twitter:image:alt" content="Statusline Studio. Строка состояния для Oh My Pi">
   <link rel="icon" href="studio.png">
   <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="/releases.css?v=1">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -46,6 +47,7 @@
     "license": "https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE"
   }
   </script>
+  <script async src="/releases.js?v=1"></script>
   <script defer src="/metrics.js"></script>
   <script defer src="studio.js"></script>
 </head>
@@ -64,7 +66,7 @@
   <section class="hero" aria-labelledby="headline">
     <div class="intro">
       <h1 id="headline">Настрой строку состояния OMP</h1>
-      <p>Выбери один из шести пресетов в Oh My Pi или расставь сегменты здесь и скачай свой вариант в JSON.</p>
+      <p>Выбери готовый пресет в Oh My Pi или расставь сегменты здесь и скачай свой вариант в JSON.</p>
       <div class="actions">
         <a class="primary" href="#install">Выбрать готовый</a>
         <a href="#builder">Собрать свой</a>
@@ -88,6 +90,7 @@
     <section id="install" tabindex="-1" aria-labelledby="install-title">
       <h2 id="install-title">Установка Studio</h2>
       <p>Понадобятся <a href="https://github.com/can1357/oh-my-pi">Oh My Pi</a> и <a href="https://git-scm.com/downloads">Git</a>. Первые две команды выполни в терминале.</p>
+      <div data-release="omp-statusline-studio" hidden></div>
       <div class="commands">
         <div class="command">
           <div class="strip"><span role="status"></span><span>1. Добавь каталог</span><button type="button" data-copy="cmd0" aria-label="Копировать команду добавления каталога" hidden>Копировать</button></div>
@@ -103,7 +106,7 @@
         </div>
       </div>
       <h3>Готовый пресет · файл не нужен</h3>
-      <p>В разделе <strong>Пресеты</strong> выбери <strong id="ready-preset">Forge</strong> стрелками <kbd>↑</kbd> <kbd>↓</kbd>. Нажми <kbd>Пробел</kbd>, чтобы загрузить его в черновик. Нажимай <kbd>Enter</kbd> в главном окне редактора, только если хочешь применить строку ко всему профилю.</p>
+      <p>В разделе <strong>Пресеты</strong> выбери <strong id="ready-preset">любой пресет</strong> стрелками <kbd>↑</kbd> <kbd>↓</kbd>. Нажми <kbd>Пробел</kbd>, чтобы загрузить его в черновик. Нажимай <kbd>Enter</kbd> в главном окне редактора, только если хочешь применить строку ко всему профилю.</p>
       <p id="import-shortcut" hidden>Уже скачал JSON? <a href="#import-help">Импортируй свой пресет</a>.</p>
     </section>
     <section id="demo" tabindex="-1" aria-labelledby="demo-title">
@@ -117,10 +120,17 @@
 
   <section id="builder" tabindex="-1" aria-labelledby="builder-title">
     <h2 id="builder-title">Собери свой пресет</h2>
-    <p>Начни с Flow. Выбери сегмент и перемести его или добавь новый. Схема и файл создаются в браузере. Профиль OMP не меняется.</p>
+    <p>Снимки и видео выше показывают примеры. Выбери начальную раскладку, перемести сегмент или добавь новый. Схема и файл создаются в браузере. Профиль OMP не меняется.</p>
     <p id="builder-fallback">Включи JavaScript для скачивания JSON или <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/README.md#свой-пресет">создай пресет в Studio</a>.</p>
     <form id="layout-builder" aria-labelledby="builder-title" hidden>
-      <div id="segment-map">
+      <label for="base-preset">Начальная раскладка</label>
+      <div class="preset-source">
+        <select id="base-preset" aria-describedby="preset-description" disabled>
+          <option value="" disabled selected>Flow (локальный пример)</option>
+        </select>
+        <p id="preset-description" role="status"></p>
+      </div>
+      <div id="segment-map" role="group" aria-label="Предпросмотр сегментов">
         <div class="lane">
           <h3 id="left-label">Слева</h3>
           <div id="left" role="group" aria-labelledby="left-label"></div>
@@ -181,7 +191,7 @@
 <footer>
   <p>Покажи свой пресет или задай вопрос в <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/discussions">GitHub Discussions</a>.</p>
   <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/issues/new?template=bug.yml">Сообщить об ошибке</a>
-  <span>OMP 19.6.0 и 19.6.1 · Импорт и применение также проверены на Windows с 19.7.1</span>
+  <span>Импорт и применение пресета проверяли на Windows с OMP 19.7.1.</span>
   <a href="https://github.com/narimanisakhanov-creator/omp-statusline-studio/blob/main/LICENSE">Лицензия MIT</a>
 </footer>
 <dialog id="zoom" aria-labelledby="zoom-title">

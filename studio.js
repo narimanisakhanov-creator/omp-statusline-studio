@@ -4,6 +4,9 @@ const screenImage = document.querySelector('#screen');
 const caption = document.querySelector('#caption');
 const expand = document.querySelector('#expand');
 const presets = document.querySelectorAll('[data-preset]');
+const readyPreset = document.querySelector('#ready-preset');
+const genericPreset = readyPreset.textContent;
+let studio;
 const zoom = document.querySelector('#zoom');
 const large = zoom.querySelector('img');
 
@@ -30,11 +33,14 @@ function navigateChoices(event) {
 }
 
 function showScreenState() {
+  const example = document.querySelector('[data-preset][aria-pressed="true"]');
+  readyPreset.textContent = studio?.presets.some(preset => preset.name === example.textContent)
+    ? example.textContent : genericPreset;
   const failed = screenImage.complete && !screenImage.naturalWidth;
   expand.hidden = failed;
   caption.textContent = failed
     ? text('Screenshot unavailable. Try another preset.', 'Снимок недоступен. Выбери другой пресет.')
-    : document.querySelector('[data-preset][aria-pressed="true"]').dataset.caption;
+    : example.dataset.caption;
 }
 
 screenImage.addEventListener('load', showScreenState);
@@ -45,7 +51,6 @@ for (const button of presets) {
   button.addEventListener('click', () => {
     if (button.getAttribute('aria-pressed') === 'true') return;
     for (const item of presets) item.setAttribute('aria-pressed', item === button);
-    document.querySelector('#ready-preset').textContent = button.textContent;
     screenImage.src = `${button.dataset.preset}-${lang}.png`;
     screenImage.alt = button.dataset.alt;
     expand.href = screenImage.src;
@@ -101,39 +106,54 @@ for (const button of document.querySelectorAll('[data-copy]')) {
 }
 
 function initBuilder() {
-  // Portable v1 segment IDs and labels from Studio's src/model.ts.
-  const segments = {
-    model: text('Model', 'Модель'),
-    mode: text('Mode', 'Режим'),
-    path: text('Directory', 'Папка'),
-    git: text('Git branch', 'Ветка Git'),
-    pr: text('Pull request', 'Пул-реквест'),
-    context_pct: text('Context %', 'Контекст, %'),
-    context_total: text('Context window', 'Размер окна'),
-    token_in: text('Input tokens', 'Входящие токены'),
-    token_out: text('Output tokens', 'Исходящие токены'),
-    token_total: text('Total tokens', 'Всего токенов'),
-    token_rate: text('Tokens per second', 'Токенов в секунду'),
-    cost: text('Cost', 'Стоимость'),
-    usage: text('Account limits', 'Лимиты аккаунта'),
-    cache: text('Cache state', 'Состояние кеша'),
-    cache_read: text('Cache reads', 'Чтение кеша'),
-    cache_write: text('Cache writes', 'Запись кеша'),
-    cache_hit: text('Cache hit rate', 'Попадания в кеш'),
-    subagents: text('Subagents', 'Субагенты'),
-    status: text('Extension status', 'Статусы расширений'),
-    session_name: text('Session title', 'Название сессии'),
-    session: text('Session ID', 'ID сессии'),
-    time_spent: text('Active time', 'Время работы'),
-    time: text('Clock', 'Часы'),
-    pi: text('Logo and timer', 'Логотип и таймер'),
-    hostname: text('Hostname', 'Компьютер'),
-    tree: text('Conversation tree', 'Дерево диалога'),
-    collab: text('Collaboration', 'Участники'),
-    stream: text('Stream', 'Трансляция'),
-    vim: text('Vim mode', 'Режим Vim'),
+  // Local example for offline use, in the same format as the release catalog.
+  const localSegments = {
+    model: ['Модель', 'Model'],
+    mode: ['Режим', 'Mode'],
+    path: ['Папка', 'Directory'],
+    git: ['Ветка Git', 'Git branch'],
+    pr: ['Пул-реквест', 'Pull request'],
+    context_pct: ['Контекст, %', 'Context %'],
+    context_total: ['Размер окна', 'Context window'],
+    token_in: ['Входящие токены', 'Input tokens'],
+    token_out: ['Исходящие токены', 'Output tokens'],
+    token_total: ['Всего токенов', 'Total tokens'],
+    token_rate: ['Токенов в секунду', 'Tokens per second'],
+    cost: ['Стоимость', 'Cost'],
+    usage: ['Лимиты аккаунта', 'Account limits'],
+    cache: ['Состояние кеша', 'Cache state'],
+    cache_read: ['Чтение кеша', 'Cache reads'],
+    cache_write: ['Запись кеша', 'Cache writes'],
+    cache_hit: ['Попадания в кеш', 'Cache hit rate'],
+    subagents: ['Субагенты', 'Subagents'],
+    status: ['Статусы расширений', 'Extension status'],
+    session_name: ['Название сессии', 'Session title'],
+    session: ['ID сессии', 'Session ID'],
+    time_spent: ['Время работы', 'Active time'],
+    time: ['Часы', 'Clock'],
+    pi: ['Логотип и таймер', 'Logo and timer'],
+    hostname: ['Компьютер', 'Hostname'],
+    tree: ['Дерево диалога', 'Conversation tree'],
+    collab: ['Участники', 'Collaboration'],
+    stream: ['Трансляция', 'Stream'],
+    vim: ['Режим Vim', 'Vim mode'],
   };
+  const localFlow = {
+    name: 'Flow', ru: 'Скорость, длительность и часы', en: 'Throughput, elapsed time and clock',
+    layout: {
+      leftSegments: ['model', 'token_rate', 'token_total'], rightSegments: ['time_spent', 'time'],
+      separator: 'slash', contextLine: 'percentage', compactThinkingLevel: true,
+      transparent: false, sessionAccent: true, showHookStatus: true,
+      segmentOptions: { time: { format: '24h', showSeconds: true } },
+    },
+  };
+  const locale = lang === 'ru' ? 0 : 1;
   const form = document.querySelector('#layout-builder');
+  const base = form.querySelector('#base-preset');
+  const description = form.querySelector('#preset-description');
+  const separator = form.querySelector('#separator');
+  const gauge = form.querySelector('#gauge');
+  const reset = form.querySelector('#reset-flow');
   const left = form.querySelector('#left');
   const right = form.querySelector('#right');
   const selection = form.querySelector('#selection');
@@ -172,9 +192,12 @@ function initBuilder() {
 
   const maxPerSide = 64;
   let selected;
-
-  for (const [id, label] of Object.entries(segments)) {
-    choice.add(new Option(label, id, id === 'git', id === 'git'));
+  let segments;
+  let baseLayout;
+  let initial = localFlow;
+  let started = false;
+  for (const type of ['focusin', 'input', 'click', 'submit']) {
+    form.addEventListener(type, () => { started = true; }, { once: true });
   }
 
   // Use the buttons themselves as ordered slots. Copies of a segment move independently.
@@ -182,7 +205,7 @@ function initBuilder() {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.segment = id;
-    button.textContent = segments[id];
+    button.textContent = segments[id][locale];
     button.setAttribute('aria-pressed', 'false');
     button.addEventListener('keydown', navigateChoices);
     button.addEventListener('click', () => select(button));
@@ -218,13 +241,28 @@ function initBuilder() {
     if (active.disabled && form.contains(active)) (selected || choice).focus();
   }
 
-  function restoreFlow() {
-    left.replaceChildren(slot('model'), slot('token_rate'), slot('token_total'));
-    right.replaceChildren(slot('time_spent'), slot('time'));
+  function loadPreset(preset) {
+    const labels = studio?.segments ?? localSegments;
+    if (segments !== labels) {
+      segments = labels;
+      if (studio) base.options[0].remove();
+      choice.replaceChildren();
+      for (const [id, pair] of Object.entries(segments)) {
+        choice.add(new Option(pair[locale], id));
+      }
+    }
+    baseLayout = preset.layout;
+    base.value = studio ? preset.name : '';
+    description.textContent = preset[lang];
+    left.replaceChildren(...baseLayout.leftSegments.map(slot));
+    right.replaceChildren(...baseLayout.rightSegments.map(slot));
+    choice.value = segments.git ? 'git' : choice.options[0].value;
+    separator.value = baseLayout.separator;
+    gauge.value = baseLayout.contextLine;
+    name.value = Array.from(text('My ', 'Мой ') + preset.name).slice(0, 32).join('').trimEnd();
     name.setCustomValidity('');
     clearDownload();
-    help.open = false;
-    select(left.lastElementChild);
+    select(left.lastElementChild || right.firstElementChild);
   }
 
   earlier.addEventListener('click', () => {
@@ -256,7 +294,11 @@ function initBuilder() {
       select(item);
     });
   }
-  form.addEventListener('reset', restoreFlow);
+  form.addEventListener('reset', event => {
+    event.preventDefault();
+    loadPreset(initial);
+    help.open = false;
+  });
   form.addEventListener('input', event => {
     if (event.target !== choice) changed();
   });
@@ -278,11 +320,9 @@ function initBuilder() {
       return;
     }
     const layout = {
+      ...baseLayout,
       leftSegments: ids(left), rightSegments: ids(right),
-      separator: form.querySelector('#separator').value,
-      contextLine: form.querySelector('#gauge').value,
-      compactThinkingLevel: true, transparent: false, sessionAccent: true, showHookStatus: true,
-      segmentOptions: { time: { format: '24h', showSeconds: true } },
+      separator: separator.value, contextLine: gauge.value,
     };
     const preset = { version: 1, name: value, layout };
     const link = document.createElement('a');
@@ -300,7 +340,25 @@ function initBuilder() {
     metric('preset_download');
   });
 
-  restoreFlow();
+  async function loadCatalog() {
+    const data = await window.JimmyReleases?.ready;
+    if (!data?.studio?.presets?.length || !data.studio.segments) return;
+    studio = data.studio;
+    showScreenState();
+    initial = studio.presets.find(preset => preset.name === 'Flow') ?? studio.presets[0];
+    reset.textContent = text(`Reset to ${initial.name}`, `Вернуть ${initial.name}`);
+    for (const preset of studio.presets) base.add(new Option(preset.name, preset.name));
+    base.disabled = false;
+    base.addEventListener('change', () => {
+      loadPreset(studio.presets.find(preset => preset.name === base.value));
+    });
+    // Keep an active local draft until the user chooses a preset or resets it.
+    if (!started) loadPreset(initial);
+  }
+
+  loadPreset(localFlow);
+  if (window.JimmyReleases) loadCatalog();
+  else window.addEventListener('jimmy-releases', loadCatalog, { once: true });
   document.querySelector('#builder-fallback').hidden = true;
   form.hidden = false;
   document.querySelector('#import-shortcut').hidden = false;
